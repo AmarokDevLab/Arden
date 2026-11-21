@@ -1756,7 +1756,7 @@ async function loginOrRegister(mode){
  authBusy=true;$('loginBtn').disabled=true;$('registerBtn').disabled=true;setAuthMessage('Conectando...');
  try{
   if(mode==='register'){
-   const {data,error}=await db.auth.signUp({email,password,options:{data:{arden_tutorial_pending:true},emailRedirectTo:location.origin+location.pathname}});
+   const {data,error}=await db.auth.signUp({email,password,options:{data:{arden_tutorial_pending:true},emailRedirectTo:'https://amarokdevlab.github.io/Arden/arden_el_caballero_pwa.html'}});
    if(error)throw error;
    if(data.session&&data.user)await enterAccount(data.user);
    else setAuthMessage('Cuenta solicitada. Revisa tu correo y confirma el registro antes de entrar.');
