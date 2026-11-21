@@ -535,6 +535,29 @@ button img,img{-webkit-user-drag:none}
  #combatTools .ability-button:active{filter:brightness(1.18);box-shadow:inset 0 2px 5px #031d2980}
 }
 #mapTouch svg{width:29px;height:29px}
+
+@media(hover:none) and (pointer:coarse){
+ #accountPanel{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow:auto;align-items:safe center}
+ .account-card{width:min(720px,100%);max-height:92dvh;overflow:auto;padding:14px;border-radius:10px}
+ .account-card h2{font-size:15px;margin:4px 0}
+ .account-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+ .stat-chip{font:12px/1.4 system-ui}
+ .account-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;position:sticky;bottom:0;background:#122239;padding:8px 0}
+ .account-actions .pixel-btn{font-size:10px;min-height:40px}
+ #overlay.menu-open #startMenu.show-ranking{display:block;padding:8px;max-height:100%;overflow:auto}
+ #startMenu.show-ranking #leaderboardView{width:100%;box-sizing:border-box;padding:12px;max-height:none}
+ .rank-scroller{max-height:48dvh;overflow:auto}
+ .rank-table thead{display:none}
+ .rank-table,.rank-table tbody{display:block;white-space:normal}
+ .rank-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px;border-bottom:1px solid #5c967d}
+ .rank-table td{display:block;text-align:left!important;border:0;padding:5px!important;overflow-wrap:anywhere;font:600 13px/1.4 system-ui;white-space:normal}
+ .rank-table td::before{content:attr(data-label);display:block;font-size:10px;color:#acd6bd;font-weight:400}
+ .rank-table td:nth-child(2){grid-column:span 2;font-size:15px;color:#ffdf93}
+ .rank-table td[colspan]{grid-column:1/-1}
+ .rank-setting label{font:13px/1.4 system-ui;flex-wrap:wrap}
+ .rank-setting input[type=text]{max-width:none;box-sizing:border-box}
+}
+@media(hover:none) and (pointer:coarse) and (max-width:500px){.account-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -553,7 +576,7 @@ button img,img{-webkit-user-drag:none}
  <div class="start-menu-body">
   <img class="start-banner" src="./assets/arden_banner.png" alt="Arden: El Laberinto Arcano">
   <div><p id="menuProgress" class="start-overline">Cargando progreso…</p></div>
-  <div class="start-buttons"><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
+  <div class="start-buttons"><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><button id="coopMenu" class="pixel-btn">COOPERATIVO · 2 JUGADORES</button><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
  </div>
  <section class="ranking-preview" aria-labelledby="rankingPreviewTitle"><h2 id="rankingPreviewTitle">🏆 SALON DE LEYENDAS</h2><p class="rank-sub">Top 5 por niveles completados</p><p id="rankingPersonalProgress" class="rank-sub" hidden></p><ol id="rankingPreviewRows" aria-live="polite"><li><span>Inicia sesión para ver la clasificación.</span></li></ol><button id="rankingMenu" class="pixel-btn">VER CLASIFICACIÓN</button></section>
  <section id="leaderboardView" aria-label="Clasificación de jugadores">
@@ -649,6 +672,7 @@ const upgrades=[
  ['ward','Amparo','Bloquear con escudo recupera un corazón.']
 ];
 function openUpgradeChoice(){
+ if(window.coop?.active){weaponCharges=Math.min(22,weaponCharges+4);return}
  paused=true;releaseDpad();
  const choices=$('upgradeChoices');choices.replaceChildren();
  for(const [id,title,description] of upgrades){
@@ -1338,6 +1362,8 @@ function enemyMeleeCells(enemy){
 }
 function updateEnemyAttacks(dt){
  for(const e of enemies){
+  const restoreTarget=window.coopTargetEnemy?coopTargetEnemy(e):()=>{};
+  try{
   if(e.type==='boss')continue;
   e.recovery=Math.max(0,(e.recovery||0)-dt);
   if(e.stun>0){e.attackWindup=0;continue}
@@ -1368,6 +1394,7 @@ function updateEnemyAttacks(dt){
    if(e.chamber&&!e.chamber.active)continue;
    e.attackWindup=e.type==='hunter'?.6:.95;e.aimX=player.x;e.aimY=player.y;
   }
+  }finally{restoreTarget()}
  }
 }
 function checkCollision(){
@@ -1560,7 +1587,7 @@ for(const fx of hitEffects){const v=fx.life/fx.total;const px=fx.x*tile-camX+12,
  ctx.globalAlpha=Math.max(0,v);ctx.strokeStyle=fx.combo===3?'#ffdc6a':'#a4faff';ctx.lineWidth=2.5;
  ctx.beginPath();ctx.arc(px,py,5+(1-v)*16,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
 }
-drawPlayer(player.drawX*tile-camX,player.drawY*tile-camY,t);
+drawPlayer(player.drawX*tile-camX,player.drawY*tile-camY,t);if(window.drawCoopPartner)drawCoopPartner(camX,camY,t);
 if(slashTime>0){
  // Tajo de espada orientado según Arden, con arco progresivo en lugar de rectángulos.
  const progress=1-slashTime/.36;
@@ -1691,7 +1718,7 @@ function renderRanking(){
    const tr=document.createElement('tr');if(p.is_me)tr.classList.add('is-me');
    const time=formatRankingTime(p.best_time_seconds);
    for(const v of [i+1,p.nickname,p.completed_levels,p.bosses_defeated,relicPoints(p.total_relics).toLocaleString('es-MX'),time]){
-    const td=document.createElement('td');td.textContent=String(v??'—');tr.append(td)
+    const td=document.createElement('td');td.textContent=String(v??'—');td.dataset.label=['Puesto','Aventurero','Niveles','Jefes','Puntos','Mejor tiempo'][tr.children.length];tr.append(td)
    }
    body.append(tr)
   }
@@ -1778,6 +1805,7 @@ async function initializeAuth(){
  }catch(e){setAuthMessage(friendlyError(e))}
 }
 async function persistVictory(){
+ if(window.coop?.active)return;
  if(saveBusy||!won||!account||!db)return;
  saveBusy=true;$('modalStart').disabled=true;$('modalStart').textContent='⌛ GUARDANDO NIVEL...';
  try{
@@ -1792,6 +1820,7 @@ async function persistVictory(){
  finally{saveBusy=false}
 }
 async function recordDeath(){
+ if(window.coop?.active)return;
  if(!db||!account)return;
  try{const {error}=await db.rpc('record_arden_death',{p_level:level});if(error)throw error}
  catch(e){console.warn('No se guardó la muerte',e)}
@@ -1835,12 +1864,12 @@ function changeMapZoom(dir){if(!showMap)return;
 }
 function touchDistance(touches){const dx=touches[0].clientX-touches[1].clientX,dy=touches[0].clientY-touches[1].clientY;return Math.hypot(dx,dy)}
 function toggleMap(){if(!started||paused)return;showMap=!showMap;releaseDpad();if(showMap){mapPanX=0;mapPanY=0;pinchStart=null;mapTouchPan=null;}updateMapControls();beep(340,.035)}
-function loop(now){let dt=Math.min(.05,(now-last)/1000||0);last=now;frame+=dt;if(!paused){elapsed+=dt;shield=Math.max(0,shield-dt);invulnerable=Math.max(0,invulnerable-dt);attackCooldown=Math.max(0,attackCooldown-dt);slashTime=Math.max(0,slashTime-dt);hazardCooldown=Math.max(0,hazardCooldown-dt);guardTime=Math.max(0,guardTime-dt);dodgeCooldown=Math.max(0,dodgeCooldown-dt);dodgeFlash=Math.max(0,dodgeFlash-dt);comboWindow=Math.max(0,comboWindow-dt);
+function loop(now,schedule=true){let dt=Math.min(.05,(now-last)/1000||0);last=now;frame+=dt;if(window.coopFrame)coopFrame(dt);if(!paused&&(!window.coop||!coop.active||coop.host)){elapsed+=dt;shield=Math.max(0,shield-dt);invulnerable=Math.max(0,invulnerable-dt);attackCooldown=Math.max(0,attackCooldown-dt);slashTime=Math.max(0,slashTime-dt);hazardCooldown=Math.max(0,hazardCooldown-dt);guardTime=Math.max(0,guardTime-dt);dodgeCooldown=Math.max(0,dodgeCooldown-dt);dodgeFlash=Math.max(0,dodgeFlash-dt);comboWindow=Math.max(0,comboWindow-dt);
  if(comboWindow===0)combatCombo=0;
  combatPulse=Math.max(0,combatPulse-dt);
  for(const tr of dashTrail)tr.life-=dt;dashTrail=dashTrail.filter(tr=>tr.life>0);
  for(const fx of hitEffects)fx.life-=dt;hitEffects=hitEffects.filter(fx=>fx.life>0);
- updateEnemyAttacks(dt);checkStandingTrap();bossTrapHitCooldown=Math.max(0,bossTrapHitCooldown-dt);enemyTimer+=dt;updateRoomChallenge(dt);updateBossPattern(dt);updateProjectiles(dt);if(enemyTimer>.82&&!showMap){enemyTimer=0;for(const e of enemies)enemyStep(e);checkCollision()}moveClock-=dt;let dx=0,dy=0;if(input.up||touchDirection==='up')dy=-1;else if(input.down||touchDirection==='down')dy=1;else if(input.left||touchDirection==='left')dx=-1;else if(input.right||touchDirection==='right')dx=1;if(!showMap&&(dx||dy)&&moveClock<=0){step(dx,dy);moveClock=.185}const ease=Math.min(1,dt*12);player.drawX+=(player.x-player.drawX)*ease;player.drawY+=(player.y-player.drawY)*ease;for(const e of enemies){e.drawX+=(e.x-e.drawX)*ease;e.drawY+=(e.y-e.drawY)*ease}if(toastClock>0){toastClock-=dt;if(toastClock<=0)$('toast').classList.remove('on')}if(Math.floor(elapsed)!==Math.floor(elapsed-dt))updateUI()}const atkButton=$('attackTouch');atkButton.classList.toggle('cooldown',attackCooldown>.02);$('dodgeTouch').disabled=dodgeCooldown>0;$('dodgeTouch').classList.toggle('ready',dodgeCooldown<=0);$('shieldTouch').disabled=armor<=0||guardTime>0;$('shieldTouch').classList.toggle('active',guardTime>0);$('shieldCount').textContent=armor;drawScene(now/1000);if(!$('overlay').classList.contains('hidden'))drawMenuSprites(now/1000);requestAnimationFrame(loop)}
+ updateEnemyAttacks(dt);checkStandingTrap();bossTrapHitCooldown=Math.max(0,bossTrapHitCooldown-dt);enemyTimer+=dt;updateRoomChallenge(dt);updateBossPattern(dt);updateProjectiles(dt);if(enemyTimer>.82&&!showMap){enemyTimer=0;for(const e of enemies)enemyStep(e);checkCollision()}moveClock-=dt;let dx=0,dy=0;if(input.up||touchDirection==='up')dy=-1;else if(input.down||touchDirection==='down')dy=1;else if(input.left||touchDirection==='left')dx=-1;else if(input.right||touchDirection==='right')dx=1;if(!showMap&&(dx||dy)&&moveClock<=0){step(dx,dy);moveClock=.185}const ease=Math.min(1,dt*12);player.drawX+=(player.x-player.drawX)*ease;player.drawY+=(player.y-player.drawY)*ease;for(const e of enemies){e.drawX+=(e.x-e.drawX)*ease;e.drawY+=(e.y-e.drawY)*ease}if(toastClock>0){toastClock-=dt;if(toastClock<=0)$('toast').classList.remove('on')}if(Math.floor(elapsed)!==Math.floor(elapsed-dt))updateUI()}const atkButton=$('attackTouch');atkButton.classList.toggle('cooldown',attackCooldown>.02);$('dodgeTouch').disabled=dodgeCooldown>0;$('dodgeTouch').classList.toggle('ready',dodgeCooldown<=0);$('shieldTouch').disabled=armor<=0||guardTime>0;$('shieldTouch').classList.toggle('active',guardTime>0);$('shieldCount').textContent=armor;drawScene(now/1000);if(!$('overlay').classList.contains('hidden'))drawMenuSprites(now/1000);if(schedule)requestAnimationFrame(loop)}
 const directionKeys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right'};
 window.addEventListener('keydown',e=>{if(!$('authGate').classList.contains('hidden')||$('overlay').classList.contains('menu-open')||$('accountPanel').classList.contains('open')||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(document.querySelector('dialog[open]'))return;if(paused&&e.key!=='Escape')return;if(directionKeys[e.key]){e.preventDefault();input[directionKeys[e.key]]=true}else if(e.key==='Enter'){e.preventDefault();if(!e.repeat)attack()}else if(e.key==='Shift'){e.preventDefault();if(!e.repeat)dodge()}else if(e.key.toLowerCase()==='q'){e.preventDefault();if(!e.repeat)activateShield()}else if(e.key.toLowerCase()==='m'){e.preventDefault();toggleMap()}else if(showMap&&(e.key==='+'||e.key==='='||e.key==='-')){e.preventDefault();changeMapZoom(e.key==='-'?-1:1)}else if(e.key==='Escape'){e.preventDefault();togglePause()}});window.addEventListener('keyup',e=>{if(directionKeys[e.key])input[directionKeys[e.key]]=false});window.addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false);releaseDpad()});
 const dpad=$('dpad');
@@ -1852,6 +1881,7 @@ function selectDpadButton(button){
  touchDirection=button?.dataset.dir??null;
  button?.classList.add('pressed');
  for(const control of dpad.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control===button));
+ if(window.coopInputChanged)coopInputChanged();
 }
 function directionFromPad(dx,dy,size,previous){
  const ax=Math.abs(dx),ay=Math.abs(dy);
@@ -2103,4 +2133,4 @@ resize();generate();updateMapControls();showWelcome();refreshLifeHud();requestAn
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.info('PWA no disponible:',err.message)))}
 
 </script>
-</body></html>
+<script src="./coop.js"></script></body></html>
