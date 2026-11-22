@@ -298,8 +298,7 @@ updateBossPattern=function(dt){
 
 const soloActivateChamber=activateChamber;
 activateChamber=function(chamber){
- if(!coop.active)return player.x=chamber.x;player.y=chamber.y;player.drawX=chamber.x;player.drawY=chamber.y;
- soloActivateChamber(chamber);
+ if(!coop.active)return soloActivateChamber(chamber);
  if(!coop.host||!chamber||chamber.active||chamber.done||activeChamber)return;
  // Gather both players before sealing a shared challenge.
  if(coop.partner){

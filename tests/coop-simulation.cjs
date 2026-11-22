@@ -132,7 +132,7 @@ function frames(host, guest, seconds) {
   }
 }
 
-(async () => {
+if (require.main === module) (async () => {
   const host = createClient();
   const guest = createClient();
   await run(host, 'connectCoop(true)');
@@ -183,6 +183,9 @@ function frames(host, guest, seconds) {
   }
   assert.ok(run(guest,'player.x')>beforeBackground,'Guest must still move when host rendering is suspended');
   key(guest,'ArrowRight',false);
+  run(host,"paused=false;testCoopRoom=chambers.find(room=>room.kind==='guard');withPartner(()=>activateChamber(testCoopRoom))");
+  assert.equal(run(host,'testCoopRoom.active'),true,'Cooperative room must activate');
+  assert.equal(run(host,'player.x'),run(host,'coop.partner.player.x'),'Both players gather before a room seals');
   // A live room tolerates a full minute without a peer heartbeat.
   run(host, 'paused=true;coop.lastMessage=performance.now()');
   clock += 59999;
@@ -196,3 +199,5 @@ function frames(host, guest, seconds) {
   console.error(error);
   process.exitCode = 1;
 });
+
+module.exports = { createClient, run };
