@@ -62,7 +62,11 @@ async function connectCoop(host){
  channel.on('presence',{event:'sync'},()=>{
   if(coop.channel!==channel)return;
   const present=Object.keys(channel.presenceState());
-  if(coop.active&&coop.peer&&!present.includes(coop.peer))endCoop('Tu compañero se desconectó. Vuelve al menú para crear otra sala.');
+  // Presence may temporarily omit a peer while tracking catches up.
+  // Only explicit departure or the Broadcast heartbeat timeout ends a live match.
+  if(!coop.active&&coop.peer&&present.includes(coop.peer)){
+   $('coopStatus').textContent=coop.host?'Compañero conectado. Ya pueden empezar.':'Conectado. Esperando que el anfitrión empiece.';
+  }
  });
  channel.subscribe(async status=>{
   if(coop.channel!==channel)return;
@@ -81,12 +85,12 @@ function receiveCoop(message){
  const {type,data,client}=message;
  if(coop.host&&type==='hello'&&!coop.active){
   if(coop.peer&&coop.peer!==client){coopSend('full',{to:client});return}
-  coop.peer=client;coopSend('welcome',{to:client,host:coopClientId});
+  coop.peer=client;coop.lastMessage=performance.now();coopSend('welcome',{to:client,host:coopClientId});
   $('coopStart').hidden=false;$('coopStatus').textContent='Compañero conectado. Ya pueden empezar.';return;
  }
  if(!coop.host&&type==='welcome'&&data.to===coopClientId){
   if(coopHostId&&coopHostId!==client)return;
-  coopHostId=client;coop.peer=client;$('coopStatus').textContent='Conectado. Esperando que el anfitrión empiece.';return;
+  coopHostId=client;coop.peer=client;coop.lastMessage=performance.now();$('coopStatus').textContent='Conectado. Esperando que el anfitrión empiece.';return;
  }
  if(type==='full'&&data.to===coopClientId){$('coopStatus').textContent='La sala está llena.';return}
  if(client!==coop.peer)return;
@@ -142,6 +146,7 @@ function applyCoopState(s){
 function startCoop(){
  if(!coop.host||!coop.peer)return;
  practiceMode=false;level=1;generate();coop.partner=freshPartner();coop.active=true;coopEnded=false;coopMapVersion++;
+ coop.lastMessage=performance.now();coopTimer=0;coopInputTimer=0;coopMoveTimer=0;coopRemoteInput=null;
  started=true;coopLocalPaused=false;coopHostPaused=false;paused=false;coopDialog.close();enterCoopView();
  startScore();coopSend('state',packCoopState(true));
 }
@@ -178,8 +183,10 @@ function coopFrame(dt){
  if(!coop.channel)return;
  if(!coop.host&&!coop.active){coopInputTimer+=dt;if(coopInputTimer>1){coopInputTimer=0;coopSend('hello')}}
  if(!coop.active||coopEnded)return;
+ // Heartbeats are independent of player input and continue while paused.
+ if(coopInputTimer>=1){coopInputTimer=0;coopSend('heartbeat')}
  coopBadge.hidden=false;coopBadge.textContent='COOP · '+(coop.host?'ANFITRIÓN':'INVITADO')+' · Compañero ♥ '+coop.partner?.lives+(paused?' · PAUSA':'');
- if(performance.now()-coop.lastMessage>15000){endCoop('La conexión con tu compañero dejó de responder.');return}
+ if(performance.now()-coop.lastMessage>60000){endCoop('La conexión con tu compañero dejó de responder.');return}
  coopInputTimer+=dt;coopTimer+=dt;
  if(!coop.host){
   if(paused)releaseDpad();

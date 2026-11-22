@@ -140,7 +140,15 @@ function frames(host, guest, seconds) {
   await run(guest, 'connectCoop(false)');
   await Promise.resolve();
   flush();
+  // Real users may spend a long time sharing the code before pressing Start.
+  clock += 60000;
   run(host, 'startCoop()');
+  // The first animation frame can run before the first remote acknowledgement.
+  clock += 16;
+  host.channels[0].handlers.presence();
+  assert.equal(run(host,'coopEnded'),false,'An early empty Presence sync must not terminate a connected match');
+  run(host,'loop('+clock+')');
+  assert.equal(run(host,'coopEnded'),false,'Waiting in the lobby must not trigger an immediate disconnect');
   flush();
   assert.equal(run(guest, 'paused'), false);
   // Open a known corridor so movement, rather than a random wall, is tested.
@@ -175,7 +183,15 @@ function frames(host, guest, seconds) {
   }
   assert.ok(run(guest,'player.x')>beforeBackground,'Guest must still move when host rendering is suspended');
   key(guest,'ArrowRight',false);
-  console.log('PASS: asynchronous Broadcast, keyboard handlers, full loops, P2 movement, release, pause/resume and suspended host rendering.');
+  // A live room tolerates a full minute without a peer heartbeat.
+  run(host, 'paused=true;coop.lastMessage=performance.now()');
+  clock += 59999;
+  run(host, 'coopFrame(0)');
+  assert.equal(run(host, 'coopEnded'), false, 'Must wait the full 60 seconds');
+  clock += 2;
+  run(host, 'coopFrame(0)');
+  assert.equal(run(host, 'coopEnded'), true, 'Must terminate after 60 seconds without a response');
+  console.log('PASS: lobby wait, delayed acknowledgement, transient Presence, P2 movement, pause/resume and background host.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
