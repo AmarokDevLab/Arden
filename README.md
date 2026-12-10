@@ -1,4 +1,20 @@
-# Arden: El Laberinto Arcano — v7 · Menú y ranking
+# Arden: El Laberinto Arcano — v8 · Cooperativo, UX/UI y endurecimiento
+
+## Novedades de la v8
+
+**Orden de los scripts SQL** (Supabase → SQL Editor): base de tablas → `ACTUALIZACION_SUPABASE_ARDEN.sql` → `MENU_Y_RANKING_SUPABASE.sql` → **`ENDURECIMIENTO_SUPABASE.sql`** (nuevo, idempotente). Este último quita la escritura directa en `player_progress`/`level_history` (antes cualquiera podía ponerse niveles falsos desde la API), valida límites y tiempos mínimos y frena las muertes en ráfaga. El juego sigue funcionando si aún no lo ejecutas.
+
+- **Cooperativo:** el mapa solo viaja cuando cambia (el estado ligero es unas 10 veces menor), enemigos y disparos se interpolan en el invitado, el anfitrión comparte avisos, sonidos y partículas, **revivir** al compañero (completa una sala o recoge una flor/cofre), **pings** (`P` o botón ◎), indicador del compañero fuera de pantalla, corazones y calidad de red en el HUD, enlace de invitación (`?sala=…`), P2 con tinte propio y tiempo de espera de 25 s sin cortar por un parpadeo de red.
+- **Diseño:** luz de antorcha y niebla por bioma, partículas ambientales, sombras de muros, objetos con brillo y animación, farolas con llama, barra de habilidades con recarga radial (escritorio) y también en los botones táctiles, barra de jefe con fase al 50 %, minimapa en pantalla, números de daño, combos y partículas, temblor y destello de daño, avisos por gravedad, menús con animaciones. Respeta `prefers-reduced-motion`.
+- **Sonido:** motor propio con compresor y buses separados de música y efectos (volúmenes en **Pausa → AUDIO**, se guardan), 20 efectos sintetizados y latido con una sola vida.
+- **Seguridad y mantenimiento:** política de seguridad de contenido (CSP), estadísticas pintadas sin `innerHTML`, mensajes de error corregidos, imágenes de portada en JPEG (de ~4.9 MB a ~0.6 MB; los PNG originales siguen en `assets/` y puedes borrarlos), service worker con revalidación en segundo plano.
+- **Pendiente recomendado:** añadir `integrity` (SRI) al script de `supabase-js`, o servirlo desde el propio repositorio, y validar las partidas en una Edge Function si el ranking pasa a ser competitivo.
+
+Pruebas: `node tests/coop-simulation.cjs` y `node tests/rooms-simulation.cjs`.
+
+---
+
+# Versión anterior (v7) · Menú y ranking
 
 ## Publicación en GitHub Pages
 

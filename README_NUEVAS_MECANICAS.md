@@ -34,4 +34,4 @@ Rotación por nivel: **Gólem → Espectro → Hechicero**. El gólem marca una 
 
 - `Could not find the function complete_arden_level_stats`: ejecuta el SQL de actualización y espera a que Supabase recargue su esquema; verifica los permisos de ejecución.
 - `column total_relics does not exist`: ejecuta el SQL de actualización.
-- Pantalla antigua: verifica que se publicó `sw.js` con caché `v3-rooms-bosses-stats`.
+- Pantalla antigua: verifica que se publicó `sw.js` con la caché `arden-quest-pwa-v54-ux-coop` (o superior).

@@ -14,13 +14,16 @@ function createClient() {
   const timers = [];
   const elements = new Map();
   const listeners = new Map();
-  const context = new Proxy({}, { get: () => () => {} });
+  const gradient = { addColorStop() {} };
+  const context = new Proxy({}, {
+    get: (_, name) => String(name).startsWith('create') && String(name).endsWith('Gradient') ? () => gradient : () => {}
+  });
   let sandbox;
 
   class Element {
     constructor(id) {
       this.id = id;
-      this.style = {};
+      this.style = { setProperty(name, value) { this[name] = value; } };
       this.dataset = {};
       this.value = '';
       this.open = false;
@@ -186,15 +189,60 @@ if (require.main === module) (async () => {
   run(host,"paused=false;testCoopRoom=chambers.find(room=>room.kind==='guard');withPartner(()=>activateChamber(testCoopRoom))");
   assert.equal(run(host,'testCoopRoom.active'),true,'Cooperative room must activate');
   assert.equal(run(host,'player.x'),run(host,'coop.partner.player.x'),'Both players gather before a room seals');
-  // A live room tolerates a full minute without a peer heartbeat.
+  // v2: compact state, map only on change, fx, pings, revive and quality HUD.
+  run(host, 'paused=false;coopFrame(0)');
+  const sent = [];
+  const channel = host.channels[0];
+  const originalSend = channel.send;
+  channel.send = async message => { sent.push(message.payload); return originalSend(message); };
+  frames(host, guest, 2);
+  const states = sent.filter(payload => payload.type === 'state');
+  assert.ok(states.length >= 12, 'Host must stream state about 8 times per second, got ' + states.length);
+  const withMap = states.filter(payload => payload.data.map);
+  assert.ok(withMap.length <= Math.ceil(states.length / 8) + 1, 'The map must not travel with every state (' + withMap.length + '/' + states.length + ')');
+  const mapSize = JSON.stringify(run(host, 'packCoopState(true)')).length;
+  const lightSize = JSON.stringify(run(host, 'packCoopState(false)')).length;
+  assert.ok(lightSize < mapSize / 3, 'Light state (' + lightSize + ') must be far smaller than a map state (' + mapSize + ')');
+  // Wall changes must bump the map version so the guest refreshes the layout.
+  const versionBefore = run(host, 'coopMapVersion');
+  run(host, "testRoomB=chambers.find(room=>!room.done&&room!==testCoopRoom);withPartner(()=>completeChamber(testRoomB))");
+  assert.ok(run(host, 'coopMapVersion') > versionBefore, 'Completing a room must schedule a map refresh');
+  // Shared effects: notes from the host appear on the guest.
+  run(host, "note('✦ PRUEBA DE AVISO')");
+  flush();
+  assert.equal(run(guest, "$('toast').textContent"), '✦ PRUEBA DE AVISO', 'Guest must see host notices');
+  // Pings travel both ways.
+  run(guest, 'coopPingAt=0;coopPing()');
+  flush();
+  assert.equal(run(host, 'coopPings.length'), 1, 'Host must receive the guest ping');
+  clock += 1300;
+  run(host, 'coopPingAt=0;coopPing()');
+  flush();
+  assert.equal(run(guest, 'coopPings.filter(ping=>!ping.mine).length'), 1, 'Guest must receive the host ping');
+  // A fallen partner is revived by clearing a room or picking up a flower.
+  run(host, 'coop.partner.lives=0;coopRevive("prueba")');
+  assert.equal(run(host, 'coop.partner.lives'), 1, 'Partner must be revived');
+  run(host, 'coop.partner.lives=0;pickupFx(1,1,"heal")');
+  assert.equal(run(host, 'coop.partner.lives'), 1, 'Picking up a flower must revive the partner');
+  // Revive must also work while the partner is the acting fighter.
+  run(host, 'lives=0;withPartner(()=>coopRevive("prueba"))');
+  assert.equal(run(host, 'lives'), 1, 'The host must be revived when the partner acts');
+  // A guest that stops seeing the host sees degraded quality before the match ends.
   run(host, 'paused=true;coop.lastMessage=performance.now()');
-  clock += 59999;
+  clock += 6000;
   run(host, 'coopFrame(0)');
-  assert.equal(run(host, 'coopEnded'), false, 'Must wait the full 60 seconds');
+  assert.equal(run(host, "coopNet.dataset.q"), 'bad', 'Quality HUD must flag a silent peer');
+  assert.equal(run(host, 'coopEnded'), false, 'A silent peer is tolerated until the timeout');
+  // A live room tolerates a silent peer until COOP_TIMEOUT_MS.
+  const timeout = run(host, 'COOP_TIMEOUT_MS');
+  run(host, 'coop.lastMessage=performance.now()');
+  clock += timeout - 1;
+  run(host, 'coopFrame(0)');
+  assert.equal(run(host, 'coopEnded'), false, 'Must wait the full timeout');
   clock += 2;
   run(host, 'coopFrame(0)');
-  assert.equal(run(host, 'coopEnded'), true, 'Must terminate after 60 seconds without a response');
-  console.log('PASS: lobby wait, delayed acknowledgement, transient Presence, P2 movement, pause/resume and background host.');
+  assert.equal(run(host, 'coopEnded'), true, 'Must terminate after the timeout without a response');
+  console.log('PASS: lobby wait, delayed acknowledgement, transient Presence, P2 movement, pause/resume, background host, light state, shared fx, pings, revive and timeout.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

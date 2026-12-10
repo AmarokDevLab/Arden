@@ -1,22 +1,40 @@
-/* Cooperative stage one. The host owns the simulation; guests send bounded input intents. */
+/* Cooperativo para dos (v2). El anfitrión simula todo; el invitado envía intenciones acotadas.
+   Mejoras: mapa solo cuando cambia, compactación del estado, interpolación de enemigos,
+   efectos y sonidos compartidos, revivir, pings, indicadores fuera de pantalla y calidad de red. */
 window.coop = { active:false, host:false, channel:null, peer:null, partner:null, epoch:0, sequence:0, received:0, ready:new Set(), gate:false, lastMessage:0 };
+const COOP_TIMEOUT_MS=25000,COOP_STATE_INTERVAL=.12,COOP_MAP_INTERVAL=1600,COOP_INPUT_REFRESH=.25;
 const coopClientId=crypto.randomUUID();
-let coopOtherLives=null,coopOtherFighter=null,coopLocalPaused=false,coopHostPaused=false;
-let coopRoom='',coopHostId='',coopTimer=0,coopMoveTimer=0,coopInputTimer=0,coopSubscribed=false;
+let coopOtherLives=null,coopOtherFighter=null,coopLocalPaused=false,coopHostPaused=false,coopActingPartner=false;
+let coopRoom='',coopHostId='',coopTimer=0,coopMoveTimer=0,coopHelloTimer=0,coopInputTimer=0,coopHeartbeatTimer=0,coopSubscribed=false;
 let coopMapVersion=0,coopReceivedMap=-1,coopEnded=false,coopRemoteInput=null;
+let coopSentMap=-1,coopMapAt=0,coopMapAsked=0,coopHeartbeatAt=0,coopJoinStart=0,coopPingAt=0,coopLastActionAt=0;
+let coopPendingRoom='',coopLastQuality='',coopLastHearts='',coopTint=null;
+const coopPings=[];
+
+// ----- Interfaz -----
 const coopDialog=document.createElement('dialog');
 coopDialog.id='coopDialog';coopDialog.className='arden-dialog';
-coopDialog.innerHTML='<h2>Cooperativo para dos</h2><p>Comparte el código con tu compañero. La aventura comienza en el nivel 1 y dura esta sesión.</p><label>Código de sala <input id="coopCode" maxlength="24" autocomplete="off" spellcheck="false"></label><button class="pixel-btn" id="coopCopy" type="button">COPIAR CÓDIGO</button><p id="coopStatus" role="status"></p><div class="dialog-actions"><button class="pixel-btn" id="coopCreate">CREAR SALA</button><button class="pixel-btn" id="coopJoin">UNIRME</button><button class="pixel-btn primary" id="coopStart" hidden>EMPEZAR JUNTOS</button><button class="pixel-btn" id="coopLeave">SALIR</button></div>';
+coopDialog.innerHTML='<h2>Cooperativo para dos</h2><p>Un jugador crea la sala y comparte el código o el enlace; el otro se une. La aventura empieza en el nivel 1 y dura esta sesión.</p><label>Código de sala <input id="coopCode" maxlength="24" autocomplete="off" spellcheck="false"></label><div class="coop-share"><button class="pixel-btn" id="coopCopy" type="button">COPIAR CÓDIGO</button><button class="pixel-btn" id="coopShare" type="button">COMPARTIR ENLACE</button></div><p id="coopStatus" role="status"></p><ul class="coop-tips"><li>Los dos pueden moverse, atacar, esquivar y usar escudos.</li><li><kbd>P</kbd> o el botón ◎ marca un punto para tu compañero.</li><li>Si uno cae, el otro puede revivirlo al completar una sala o al recoger una flor o un cofre.</li></ul><div class="dialog-actions"><button class="pixel-btn" id="coopCreate">CREAR SALA</button><button class="pixel-btn" id="coopJoin">UNIRME</button><button class="pixel-btn primary" id="coopStart" hidden>EMPEZAR JUNTOS</button><button class="pixel-btn" id="coopLeave">SALIR</button></div>';
 document.body.append(coopDialog);
 const coopGate=document.createElement('dialog');
 coopGate.id='coopGate';coopGate.className='arden-dialog';
 coopGate.innerHTML='<h2>¿Listos para enfrentar al jefe?</h2><p id="coopGateText">Los dos deben aceptar para viajar juntos a la arena.</p><div class="dialog-actions"><button id="coopGateNo" class="pixel-btn">SEGUIR EXPLORANDO</button><button id="coopGateYes" class="pixel-btn primary">ESTOY LISTO</button></div>';
 document.body.append(coopGate);
-const coopBadge=document.createElement('div');coopBadge.id='coopBadge';coopBadge.hidden=true;
-document.getElementById('game-wrap').append(coopBadge);
+// Indicador del compañero dentro del HUD principal: etiqueta, corazones y calidad de la conexión.
+const coopHud=document.createElement('div'),coopTag=document.createElement('span'),coopHearts=document.createElement('span'),coopNet=document.createElement('span');
+coopHud.id='coopHud';coopHud.hidden=true;coopTag.className='co-tag';coopHearts.className='co-hearts';coopNet.className='co-net';
+coopHud.append(coopTag,coopHearts,coopNet);
+$('mobileHud').append(coopHud);
+const coopPingBtn=document.createElement('button');
+coopPingBtn.id='coopPing';coopPingBtn.type='button';coopPingBtn.className='pixel-btn';coopPingBtn.textContent='◎ PING';
+coopPingBtn.setAttribute('aria-label','Marcar un punto para tu compañero');
+$('game-wrap').append(coopPingBtn);
 const coopStyle=document.createElement('style');
-coopStyle.textContent='#coopBadge{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:7;background:#092925e8;color:#dbefd0;padding:5px 10px;border-radius:6px;font:12px system-ui;pointer-events:none}#coopBadge[hidden]{display:none}#coopCode{width:100%;box-sizing:border-box;background:#061e21;border:1px solid #81b58c;padding:10px;color:#ffe3a1;font:18px monospace}';
+coopStyle.textContent='#coopHud{display:flex;align-items:center;gap:8px;font:700 12px/1 system-ui,sans-serif;color:#d7f4ff;border-top:1px solid #4d8c9a;padding-top:7px}#coopHud[hidden]{display:none}#coopHud .co-tag{background:#1b5d73;border:1px solid #97eaff;border-radius:5px;padding:3px 6px;color:#e4fbff}#coopHud .co-hearts{color:#ff8aa1;letter-spacing:1px;font-size:15px}#coopHud.ko .co-hearts{color:#8a97a0}#coopHud .co-net{margin-left:auto;font-size:10px;letter-spacing:.4px}#coopHud .co-net[data-q=ok]{color:#8dffa8}#coopHud .co-net[data-q=warn]{color:#ffe27a}#coopHud .co-net[data-q=bad]{color:#ff7a8c;animation:heartLow .7s infinite}#coopPing{display:none;position:absolute;left:max(18px,env(safe-area-inset-left));top:136px;z-index:7;min-height:40px;padding:8px 12px;font-size:11px;touch-action:manipulation}body.coop-on #coopPing{display:block}#game-wrap.map-open #coopPing{display:none!important}@media(hover:none) and (pointer:coarse){#coopPing{top:104px}}#coopCode{width:100%;box-sizing:border-box;background:#061e21;border:1px solid #81b58c;padding:10px;color:#ffe3a1;font:18px monospace}.coop-share{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.coop-share .pixel-btn{font-size:10px}.coop-tips{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:#cfe8d7}.coop-tips kbd{border:1px solid #77a589;border-bottom-width:2px;border-radius:4px;background:#21453b;padding:0 5px;color:#fff3c1}#coopStatus{min-height:24px;color:#ffe19b}';
 document.head.append(coopStyle);
+const soloNote=note,soloSfx=sfx,soloAddFloater=addFloater,soloAddBurst=addBurst;
+
+// ----- Combatientes -----
 function localFighter(){
  return {player,lives,armor,guardTime,weaponCharges,shield,invulnerable,attackCooldown,dodgeCooldown,hazardCooldown,combatCombo,comboWindow};
 }
@@ -26,9 +44,10 @@ function installFighter(f){
 function withPartner(action){
  if(!coop.partner)return;
  const own=localFighter();
- const previousOther=coopOtherLives,previousFighter=coopOtherFighter;coopOtherLives=own.lives;coopOtherFighter=own;
+ const previousOther=coopOtherLives,previousFighter=coopOtherFighter,previousActing=coopActingPartner;
+ coopOtherLives=own.lives;coopOtherFighter=own;coopActingPartner=true;
  installFighter(coop.partner);
- try{return action()}finally{coop.partner=localFighter();installFighter(own);coopOtherLives=previousOther;coopOtherFighter=previousFighter}
+ try{return action()}finally{coop.partner=localFighter();installFighter(own);coopOtherLives=previousOther;coopOtherFighter=previousFighter;coopActingPartner=previousActing}
 }
 function freshPartner(){
  return {...localFighter(),player:{...player},lives:3,armor:0,guardTime:0,invulnerable:2};
@@ -37,24 +56,28 @@ function coopSend(type,data={}){
  if(!coopSubscribed)return;
  coop.channel.send({type:'broadcast',event:'arden',payload:{type,data,client:coopClientId,epoch:coop.epoch}}).catch(()=>{});
 }
+function coopStatus(text){$('coopStatus').textContent=text}
+
+// ----- Conexión -----
 async function leaveCoop(message=''){
  const channel=coop.channel;
  if(channel)coopSend('leave');
  Object.assign(coop,{active:false,host:false,channel:null,peer:null,partner:null,gate:false});
  coopSubscribed=false;coopRemoteInput=null;coopEnded=false;coopLocalPaused=false;coopHostPaused=false;coopRoom='';coopHostId='';
- coopGate.close();coopDialog.close();coopBadge.hidden=true;$('continueGame').disabled=false;$('practiceStart').disabled=false;
+ coopPings.length=0;coopLastQuality='';coopLastHearts='';coopHud.hidden=true;document.body.classList.remove('coop-on');
+ coopGate.close();coopDialog.close();$('continueGame').disabled=false;$('practiceStart').disabled=false;
  if(channel)await db.removeChannel(channel);
- $('coopStatus').textContent=message;
+ coopStatus(message);
 }
 async function connectCoop(host){
  if(!db||!account)return;
  if(coop.channel)await leaveCoop();
  const code=host?Array.from(crypto.getRandomValues(new Uint8Array(9)),n=>n.toString(16).padStart(2,'0')).join(''):$('coopCode').value.trim().toLowerCase();
- if(!/^[a-f0-9]{18}$/.test(code)){$('coopStatus').textContent='Escribe el código de 18 caracteres.';return}
+ if(!/^[a-f0-9]{18}$/.test(code)){coopStatus('Escribe el código de 18 caracteres.');return}
  coopRoom=code;coop.host=host;coopHostId=host?coopClientId:'';
- coop.epoch=Date.now();coop.sequence=0;coop.received=0;coop.lastMessage=performance.now();coopReceivedMap=-1;
- $('coopCode').value=code;$('coopStatus').textContent='Conectando…';$('coopStart').hidden=true;
- // This unlisted topic uses an unguessable room code. It contains no account information.
+ coop.epoch=Date.now();coop.sequence=0;coop.received=0;coop.lastMessage=performance.now();coopReceivedMap=-1;coopSentMap=-1;coopJoinStart=performance.now();
+ $('coopCode').value=code;coopStatus('Conectando…');$('coopStart').hidden=true;
+ // Este canal sin listar usa un código aleatorio e imposible de adivinar. No contiene datos de la cuenta.
  const channel=db.channel('arden-coop-'+code,{config:{broadcast:{self:false},presence:{key:coopClientId}}});
  coop.channel=channel;
  $('continueGame').disabled=true;$('practiceStart').disabled=true;
@@ -62,99 +85,145 @@ async function connectCoop(host){
  channel.on('presence',{event:'sync'},()=>{
   if(coop.channel!==channel)return;
   const present=Object.keys(channel.presenceState());
-  // Presence may temporarily omit a peer while tracking catches up.
-  // Only explicit departure or the Broadcast heartbeat timeout ends a live match.
+  // Presence puede omitir un instante a un compañero mientras se sincroniza.
+  // Solo una salida explícita o el tiempo de espera del latido terminan una partida en curso.
   if(!coop.active&&coop.peer&&present.includes(coop.peer)){
-   $('coopStatus').textContent=coop.host?'Compañero conectado. Ya pueden empezar.':'Conectado. Esperando que el anfitrión empiece.';
+   coopStatus(coop.host?'Compañero conectado. Ya pueden empezar.':'Conectado. Esperando que el anfitrión empiece.');
   }
  });
  channel.subscribe(async status=>{
   if(coop.channel!==channel)return;
   if(status==='SUBSCRIBED'){
    coopSubscribed=true;await channel.track({client:coopClientId});
-   $('coopStatus').textContent=host?'Comparte el código. Esperando compañero…':'Buscando anfitrión…';
+   if(!coop.active)coopStatus(host?'Comparte el código o el enlace. Esperando compañero…':'Buscando anfitrión…');
    if(!host)coopSend('hello');
   }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
-   $('coopStatus').textContent='Se perdió la conexión. Sal de la sala e inténtalo de nuevo.';
-   if(coop.active)endCoop('Conexión interrumpida.');
+   // Supabase vuelve a conectar solo: no se cierra una partida por un corte breve.
+   coopSubscribed=false;
+   if(coop.active)soloNote('⚠ CONEXIÓN INESTABLE · RECONECTANDO…');
+   else coopStatus('Se perdió la conexión. Sal de la sala e inténtalo de nuevo.');
   }
  });
 }
+function coopSafeColor(value){return typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value)?value:'#fff6c4'}
+function receiveFx(data){
+ if(data.k==='n'&&typeof data.m==='string')soloNote(data.m.slice(0,140));
+ else if(data.k==='s'&&typeof data.n==='string'&&SFX[data.n])soloSfx(data.n);
+ else if(data.k==='f'&&typeof data.t==='string')soloAddFloater(data.t.slice(0,24),Number(data.x)||0,Number(data.y)||0,coopSafeColor(data.c),Math.min(18,Number(data.z)||11));
+ else if(data.k==='b')soloAddBurst(Number(data.x)||0,Number(data.y)||0,coopSafeColor(data.c),Math.min(30,Number(data.n)||8),Math.min(100,Number(data.s)||46));
+}
 function receiveCoop(message){
- if(!message||typeof message.client!=='string'||!message.data)return;
+ if(!message||typeof message.client!=='string'||typeof message.type!=='string'||!message.data)return;
  const {type,data,client}=message;
  if(coop.host&&type==='hello'&&!coop.active){
   if(coop.peer&&coop.peer!==client){coopSend('full',{to:client});return}
   coop.peer=client;coop.lastMessage=performance.now();coopSend('welcome',{to:client,host:coopClientId});
-  $('coopStart').hidden=false;$('coopStatus').textContent='Compañero conectado. Ya pueden empezar.';return;
+  $('coopStart').hidden=false;coopStatus('Compañero conectado. Ya pueden empezar.');return;
  }
  if(!coop.host&&type==='welcome'&&data.to===coopClientId){
   if(coopHostId&&coopHostId!==client)return;
-  coopHostId=client;coop.peer=client;coop.lastMessage=performance.now();$('coopStatus').textContent='Conectado. Esperando que el anfitrión empiece.';return;
+  coopHostId=client;coop.peer=client;coop.lastMessage=performance.now();coopStatus('Conectado. Esperando que el anfitrión empiece.');return;
  }
- if(type==='full'&&data.to===coopClientId){$('coopStatus').textContent='La sala está llena.';return}
+ if(type==='full'&&data.to===coopClientId){coopStatus('La sala está llena.');return}
  if(client!==coop.peer)return;
  coop.lastMessage=performance.now();
- if(type==='leave'){if(coop.active)endCoop('Tu compañero salió de la sala.');else{$('coopStatus').textContent='Tu compañero salió.';coop.peer=null;$('coopStart').hidden=true}return}
+ if(type==='leave'){if(coop.active)endCoop('Tu compañero salió de la sala.');else{coopStatus('Tu compañero salió.');coop.peer=null;$('coopStart').hidden=true}return}
+ if(type==='ping'){receivePing(data);return}
  if(coop.host){
+  const now=performance.now();
   if(type==='input'&&coop.active&&!paused&&!coop.gate){
    if(['up','down','left','right',null].includes(data.direction))coopRemoteInput=data.direction;
   }
-  if(type==='action'&&coop.active&&!paused&&!coop.gate&&['attack','dodge','shield'].includes(data.action)){
+  if(type==='action'&&coop.active&&!paused&&!coop.gate&&['attack','dodge','shield'].includes(data.action)&&now-coopLastActionAt>=40){
+   coopLastActionAt=now;
    withPartner(()=>{if(lives>0)coopActions[data.action]()});
   }
   if(type==='ready'&&coop.gate){coop.ready.add(client);tryCoopGate()}
   if(type==='cancelGate'&&coop.gate)cancelCoopGate();
+  if(type==='needMap')coopMapAt=0;
  }else{
-  if(type==='state'){applyCoopState(data);coopSend('heartbeat')}
+  if(type==='state'){
+   applyCoopState(data);
+   // Latido guiado por eventos: sigue funcionando si la pestaña del invitado está en segundo plano.
+   if(performance.now()-coopHeartbeatAt>800){coopHeartbeatAt=performance.now();coopSend('heartbeat')}
+  }
+  if(type==='fx')receiveFx(data);
   if(type==='end'){won=!!data.won;endCoop(data.message,false)}
  }
 }
+
+// ----- Estado compartido -----
+function packRows(rows){return rows.map(row=>Array.from(row,v=>v?1:0).join(''))}
 function packCoopState(includeMap){
  const chamberIndex=c=>c?chambers.indexOf(c):-1;
  const cleanEnemy=e=>{const {chamber,summonedBy,...rest}=e;return {...rest,chamberIndex:chamberIndex(chamber)}};
  return {version:coopMapVersion,sequence:++coop.sequence,level,seed,labyrinthType,width,height,exit,start,
   keys,totalKeys,relics,totalRelics,elapsed,won,gameOver,paused,gate:coop.gate,
-  map:includeMap?{maze,seen:seen.map(row=>Array.from(row)),trapCells:[...trapCells]}:null,
+  map:includeMap?{maze:packRows(maze),seen:packRows(seen),trapCells:[...trapCells]}:null,
   items:[...items],chambers:chambers.map(c=>({...c,area:[...c.area]})),
   active:chamberIndex(activeChamber),enemies:enemies.map(cleanEnemy),bossIndex:enemies.indexOf(boss),bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,
   projectiles:projectiles.map(p=>{const {chamber,...rest}=p;return {...rest,chamberIndex:chamberIndex(chamber)}}),
   chestsOpened,clearedChambers,monstersSlain,own:localFighter(),guest:coop.partner};
 }
+function sendCoopState(forceMap=false){
+ const now=performance.now();
+ // El mapa solo viaja al cambiar o cada pocos segundos para corregir la niebla; el resto es ligero.
+ const withMap=forceMap||coopSentMap!==coopMapVersion||now-coopMapAt>COOP_MAP_INTERVAL;
+ if(withMap){coopSentMap=coopMapVersion;coopMapAt=now}
+ coopSend('state',packCoopState(withMap));
+}
+function keepSmooth(previous,index,next){
+ const old=previous[index];
+ const same=old&&old.type===next.type&&Math.abs(old.x-next.x)+Math.abs(old.y-next.y)<4;
+ return {...next,drawX:same?old.drawX:next.x,drawY:same?old.drawY:next.y};
+}
 function applyCoopState(s){
  if(coopEnded||!s||!Number.isInteger(s.sequence)||s.sequence<=coop.received||!s.guest)return;
- if(!s.map&&coopReceivedMap!==s.version)return;
- const joining=!coop.active;
- coop.received=s.sequence;
- if(s.map){maze=s.map.maze;seen=s.map.seen.map(row=>Uint8Array.from(row));trapCells=new Set(s.map.trapCells);coopReceivedMap=s.version}
- ({level,seed,labyrinthType,width,height,exit,start,keys,totalKeys,relics,totalRelics,elapsed,won,gameOver,bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,chestsOpened,clearedChambers,monstersSlain}=s);
- items=new Map(s.items);chambers=s.chambers.map(c=>({...c,area:new Set(c.area)}));
- activeChamber=chambers[s.active]??null;
- enemies=s.enemies.map(e=>({...e,chamber:chambers[e.chamberIndex]??null}));
- boss=enemies[s.bossIndex]??null;
- projectiles=s.projectiles.map(p=>({...p,chamber:chambers[p.chamberIndex]??null}));
- const old=player;
- installFighter(s.guest);
- if(Math.abs(old.x-player.x)+Math.abs(old.y-player.y)<4){player.drawX=old.drawX;player.drawY=old.drawY}
- coop.partner=s.own;coop.active=true;started=true;practiceMode=false;
- if(joining){coopLocalPaused=false;coopEnded=false;coopDialog.close();enterCoopView();startScore()}
- coopHostPaused=!!s.paused;paused=coopLocalPaused||coopHostPaused||!!s.gate;
- if(s.gate&&!coop.gate){coop.gate=true;$('coopGateText').textContent='Los dos deben aceptar para viajar juntos a la arena.';coopGate.showModal()}
- if(!s.gate&&coop.gate){coop.gate=false;coopGate.close();coopLocalPaused=false;paused=coopHostPaused}
- updateUI();updateMapControls();
+ if(!s.map&&coopReceivedMap!==s.version){
+  if(performance.now()-coopMapAsked>1000){coopMapAsked=performance.now();coopSend('needMap')}
+  return;
+ }
+ try{
+  const joining=!coop.active;
+  coop.received=s.sequence;
+  if(s.map){
+   maze=s.map.maze.map(row=>Array.from(row,Number));
+   seen=s.map.seen.map(row=>Uint8Array.from(row,Number));
+   trapCells=new Set(s.map.trapCells);coopReceivedMap=s.version;
+  }
+  ({level,seed,labyrinthType,width,height,exit,start,keys,totalKeys,relics,totalRelics,elapsed,won,gameOver,bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,chestsOpened,clearedChambers,monstersSlain}=s);
+  items=new Map(s.items);chambers=s.chambers.map(c=>({...c,area:new Set(c.area)}));
+  activeChamber=chambers[s.active]??null;
+  const previousEnemies=enemies,previousProjectiles=projectiles;
+  enemies=s.enemies.map((e,i)=>({...keepSmooth(previousEnemies,i,e),chamber:chambers[e.chamberIndex]??null}));
+  boss=enemies[s.bossIndex]??null;
+  projectiles=s.projectiles.map((p,i)=>({...keepSmooth(previousProjectiles,i,p),chamber:chambers[p.chamberIndex]??null}));
+  const old=player,livesBefore=lives;
+  installFighter(s.guest);
+  if(Math.abs(old.x-player.x)+Math.abs(old.y-player.y)<4){player.drawX=old.drawX;player.drawY=old.drawY}
+  if(!joining&&lives<livesBefore){damageFlash=.75;shake(5,.22);soloSfx('hurt')}
+  reveal();
+  coop.partner=s.own;coop.active=true;started=true;practiceMode=false;
+  if(joining){coopLocalPaused=false;coopEnded=false;coopDialog.close();enterCoopView();startScore()}
+  coopHostPaused=!!s.paused;paused=coopLocalPaused||coopHostPaused||!!s.gate;
+  if(s.gate&&!coop.gate){coop.gate=true;$('coopGateText').textContent='Los dos deben aceptar para viajar juntos a la arena.';coopGate.showModal()}
+  if(!s.gate&&coop.gate){coop.gate=false;coopGate.close();coopLocalPaused=false;paused=coopHostPaused}
+  updateUI();updateMapControls();
+ }catch(error){console.warn('Estado cooperativo ignorado',error)}
 }
 function startCoop(){
  if(!coop.host||!coop.peer)return;
  practiceMode=false;level=1;generate();coop.partner=freshPartner();coop.active=true;coopEnded=false;coopMapVersion++;
- coop.lastMessage=performance.now();coopTimer=0;coopInputTimer=0;coopMoveTimer=0;coopRemoteInput=null;
+ coop.lastMessage=performance.now();coopTimer=0;coopInputTimer=0;coopMoveTimer=0;coopHeartbeatTimer=0;coopRemoteInput=null;
  started=true;coopLocalPaused=false;coopHostPaused=false;paused=false;coopDialog.close();enterCoopView();
- startScore();coopSend('state',packCoopState(true));
+ startScore();sendCoopState(true);
 }
 function endCoop(message,send=true){
  if(coopEnded)return;
  coopEnded=true;paused=true;
  if(send&&coop.host)coopSend('end',{message,won});
- coopGate.close();coopDialog.close();$('overlay').classList.add('pause-open');$('overlay').classList.remove('hidden');
+ coopGate.close();coopDialog.close();document.body.classList.remove('coop-on');coopHud.hidden=true;
+ $('overlay').classList.add('pause-open');$('overlay').classList.remove('hidden');
  $('modalTitle').textContent='COOPERATIVO';$('modalSub').textContent=won?'¡VICTORIA EN EQUIPO!':'SESIÓN TERMINADA';
  $('modalText').textContent=message;$('modalStart').textContent='VOLVER AL MENÚ';$('modalStart').disabled=false;
 }
@@ -166,38 +235,168 @@ function tryCoopGate(){
  cancelCoopGate();
  makeBossArena();
  coop.partner.player={...player};coop.partner.invulnerable=2;
- coopMapVersion++;coopSend('state',packCoopState(true));
+ coopMapVersion++;sendCoopState(true);
+}
+
+// ----- Revivir, pings y marcas -----
+function coopRevive(reason){
+ if(!coop.active||!coop.host)return;
+ // Dentro de una acción del compañero, los datos "locales" son los suyos y el anfitrión está guardado aparte.
+ const other=coopActingPartner?coopOtherFighter:coop.partner;
+ let revived=false;
+ if(lives<=0){lives=1;invulnerable=2.5;revived=true;addFloater('¡REVIVIDO!',player.x*tile+12,player.y*tile,'#8dffa8',13)}
+ if(other&&other.lives<=0){other.lives=1;other.invulnerable=2.5;revived=true;addFloater('¡REVIVIDO!',other.player.x*tile+12,other.player.y*tile,'#8dffa8',13)}
+ if(revived){sfx('revive');note('♥ '+reason);updateUI()}
+}
+function addCoopPing(x,y,mine){
+ coopPings.push({x,y,life:4,total:4,mine});
+ if(coopPings.length>6)coopPings.shift();
+ soloSfx('ping');
+}
+function coopPing(){
+ if(!coop.active||coopEnded||paused||document.querySelector('dialog[open]'))return;
+ const now=performance.now();
+ if(now-coopPingAt<1200)return;
+ coopPingAt=now;
+ addCoopPing(player.x,player.y,true);
+ coopSend('ping',{x:player.x,y:player.y});
+}
+function receivePing(data){
+ const x=Number(data.x),y=Number(data.y);
+ if(!coop.active||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return;
+ addCoopPing(x,y,false);
+}
+window.coopPing=coopPing;
+
+// ----- Dibujo -----
+function coopSprite(){
+ if(coopTint)return coopTint;
+ const base=characterCache.kero;
+ if(!base)return null;
+ const tinted=document.createElement('canvas');tinted.width=32;tinted.height=32;
+ const g=tinted.getContext('2d');g.drawImage(base,0,0);
+ g.globalCompositeOperation='source-atop';g.fillStyle='rgba(60,190,255,.42)';g.fillRect(0,0,32,32);
+ coopTint=tinted;return tinted;
+}
+function drawCoopTag(cx,cy,text,color){
+ const w=text.length*7+10,x=Math.round(cx-w/2),y=Math.round(cy-9);
+ ctx.save();ctx.fillStyle='#04161ad9';ctx.fillRect(x,y,w,13);
+ ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,12);
+ ctx.fillStyle=color;ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillText(text,Math.round(cx),Math.round(cy+1));
+ ctx.restore();
+}
+function drawCoopEdge(wx,wy,label,color){
+ const cx=vw/2,cy=vh/2,dx=wx-cx,dy=wy-cy,angle=Math.atan2(dy,dx),margin=38;
+ const k=Math.min((cx-margin)/Math.max(1e-6,Math.abs(dx)),(cy-margin)/Math.max(1e-6,Math.abs(dy)),1);
+ const ex=cx+dx*k,ey=cy+dy*k;
+ ctx.save();ctx.translate(ex,ey);ctx.rotate(angle);
+ ctx.fillStyle=color;ctx.strokeStyle='#04161a';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-9);ctx.lineTo(-4,0);ctx.lineTo(-8,9);ctx.closePath();ctx.stroke();ctx.fill();
+ ctx.restore();
+ drawCoopTag(ex-Math.cos(angle)*26,ey-Math.sin(angle)*26,label,color);
 }
 function drawCoopPartner(camX,camY,t){
  if(!coop.active||!coop.partner)return;
- const p=coop.partner.player;
+ const p=coop.partner.player,dead=coop.partner.lives<=0,label=coop.host?'P2':'P1';
  const x=p.drawX*tile-camX,y=p.drawY*tile-camY;
- paintCharacter(ctx,'kero',x,y,1,p.face??1,Math.floor(t*4)%2);
- ctx.fillStyle='#97eaff';ctx.font='bold 10px monospace';ctx.fillText('P2',x+3,y-7);
+ const visible=x>-30&&y>-30&&x<vw+6&&y<vh+6;
+ if(visible){
+  if(!(coop.partner.invulnerable>0&&Math.floor(t*12)%2===0)){
+   ctx.save();ctx.globalAlpha=dead?.38:1;
+   pixel(x+5,y+21,14,2,'#050e1d');
+   const sprite=coopSprite(),face=p.face??1;
+   if(sprite){
+    ctx.imageSmoothingEnabled=false;
+    if(face===3){ctx.translate(Math.round(x+24),Math.round(y));ctx.scale(-1,1);ctx.drawImage(sprite,0,0,32,32,0,0,24,24)}
+    else ctx.drawImage(sprite,0,0,32,32,Math.round(x),Math.round(y),24,24);
+   }else paintCharacter(ctx,'kero',x,y,1,face,Math.floor(t*4)%2);
+   ctx.restore();
+  }
+  if(coop.partner.guardTime>0){ctx.strokeStyle='#97eaff';ctx.lineWidth=2;ctx.strokeRect(Math.round(x)-2,Math.round(y)-2,28,28)}
+  drawCoopTag(x+12,y-8,dead?'KO':label,dead?'#ff7a8c':'#97eaff');
+ }else drawCoopEdge(x+12,y+12,dead?'KO':label,dead?'#ff7a8c':'#97eaff');
+ for(const ping of coopPings){
+  const sx=ping.x*tile-camX+12,sy=ping.y*tile-camY+12,age=1-ping.life/ping.total;
+  const color=ping.mine?'#b8ffb0':'#ffe27a';
+  if(sx<-20||sy<-20||sx>vw+20||sy>vh+20){drawCoopEdge(sx,sy,'!',color);continue}
+  ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,ping.life/1.2));ctx.strokeStyle=color;ctx.lineWidth=3;
+  for(let ring=0;ring<2;ring++){
+   const radius=6+((age*3+ring*.5)%1)*26;
+   ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.fillStyle=color;ctx.fillRect(Math.round(sx)-2,Math.round(sy)-14-Math.round(Math.abs(Math.sin(t*6))*4),4,8);ctx.fillRect(Math.round(sx)-2,Math.round(sy)-4,4,4);
+  ctx.restore();
+ }
 }
 window.drawCoopPartner=drawCoopPartner;
+const soloDrawPlayer=drawPlayer;
+drawPlayer=function(sx,sy,t){
+ if(!coop.active)return soloDrawPlayer(sx,sy,t);
+ if(lives<=0){
+  const keep=invulnerable;
+  ctx.save();ctx.globalAlpha=.38;invulnerable=0;soloDrawPlayer(sx,sy,t);invulnerable=keep;ctx.restore();
+  drawCoopTag(sx+12,sy-8,'KO','#ff7a8c');return;
+ }
+ soloDrawPlayer(sx,sy,t);
+ drawCoopTag(sx+12,sy-8,'TÚ','#b8ffb0');
+};
+
+// ----- Bucle -----
 function coopDirection(){
  return touchDirection||Object.keys(input).find(direction=>input[direction])||null;
 }
+function sendCoopInput(){
+ coopSend('input',{direction:paused||document.querySelector('dialog[open]')?null:coopDirection()});
+}
+function coopHeartsText(count){const n=Math.max(0,Math.min(3,count|0));return '♥'.repeat(n)+'♡'.repeat(3-n)}
+function updateCoopHud(){
+ if(!coop.active||coopEnded){coopHud.hidden=true;return}
+ coopHud.hidden=false;
+ const age=performance.now()-coop.lastMessage;
+ const quality=age<1500?'ok':age<5000?'warn':'bad';
+ if(quality!==coopLastQuality){
+  coopLastQuality=quality;coopNet.dataset.q=quality;
+  coopNet.textContent=quality==='ok'?'● EN LÍNEA':quality==='warn'?'● RED LENTA':'● RECONECTANDO…';
+ }
+ const partnerLives=coop.partner?.lives??0;
+ const hearts=coopHeartsText(partnerLives)+(coopLocalPaused||coopHostPaused?' ⏸':'');
+ if(hearts!==coopLastHearts){
+  coopLastHearts=hearts;coopHearts.textContent=hearts;coopTag.textContent=coop.host?'P2':'P1';
+  coopHud.classList.toggle('ko',partnerLives<=0);
+ }
+}
 function coopFrame(dt){
  if(!coop.channel)return;
- if(!coop.host&&!coop.active){coopInputTimer+=dt;if(coopInputTimer>1){coopInputTimer=0;coopSend('hello')}}
+ if(!coop.host&&!coop.active){
+  coopHelloTimer+=dt;
+  if(coopHelloTimer>1){coopHelloTimer=0;coopSend('hello')}
+  if(!coop.peer&&performance.now()-coopJoinStart>9000)coopStatus('No encontramos al anfitrión. Revisa el código y que la sala siga abierta.');
+ }
  if(!coop.active||coopEnded)return;
- // Heartbeats are independent of player input and continue while paused.
- if(coopInputTimer>=1){coopInputTimer=0;coopSend('heartbeat')}
- coopBadge.hidden=false;coopBadge.textContent='COOP · '+(coop.host?'ANFITRIÓN':'INVITADO')+' · Compañero ♥ '+coop.partner?.lives+(paused?' · PAUSA':'');
- if(performance.now()-coop.lastMessage>60000){endCoop('La conexión con tu compañero dejó de responder.');return}
+ for(const ping of coopPings)ping.life-=dt;
+ for(let i=coopPings.length-1;i>=0;i--)if(coopPings[i].life<=0)coopPings.splice(i,1);
+ // Los latidos son independientes de las acciones y continúan en pausa.
+ coopHeartbeatTimer+=dt;
+ if(coopHeartbeatTimer>=1){coopHeartbeatTimer=0;coopSend('heartbeat')}
+ updateCoopHud();
+ if(performance.now()-coop.lastMessage>COOP_TIMEOUT_MS){endCoop('La conexión con tu compañero dejó de responder.');return}
  coopInputTimer+=dt;coopTimer+=dt;
  if(!coop.host){
   if(paused)releaseDpad();
   const ease=Math.min(1,dt*12);player.drawX+=(player.x-player.drawX)*ease;player.drawY+=(player.y-player.drawY)*ease;
-  if(coopInputTimer>.1){coopInputTimer=0;coopSend('input',{direction:paused||document.querySelector('dialog[open]')?null:coopDirection()})}
+  // Enemigos, disparos y compañero se interpolan entre paquetes para que el movimiento sea fluido.
+  const smooth=Math.min(1,dt*14);
+  for(const e of enemies){e.drawX+=(e.x-e.drawX)*smooth;e.drawY+=(e.y-e.drawY)*smooth}
+  for(const projectile of projectiles){projectile.drawX+=(projectile.x-projectile.drawX)*smooth;projectile.drawY+=(projectile.y-projectile.drawY)*smooth}
+  if(coop.partner?.player){const other=coop.partner.player;other.drawX+=(other.x-other.drawX)*smooth;other.drawY+=(other.y-other.drawY)*smooth}
+  // Se reenvía la dirección cada pocos instantes para que una pérdida de paquete nunca deje a P2 corriendo.
+  if(coopInputTimer>COOP_INPUT_REFRESH){coopInputTimer=0;sendCoopInput()}
   return;
  }
  if(!paused&&!showMap&&!coop.gate&&coop.partner){
   withPartner(()=>{
    for(const field of ['invulnerable','attackCooldown','dodgeCooldown','hazardCooldown','guardTime']) {
-    // These timers belong to the remote fighter, not the host.
+    // Estos contadores pertenecen al combatiente remoto, no al anfitrión.
     const fighter=localFighter();fighter[field]=Math.max(0,fighter[field]-dt);installFighter(fighter);
    }
    if(lives>0){
@@ -216,9 +415,11 @@ function coopFrame(dt){
   }
  }
  if(coop.gate){paused=true}
- if(coopTimer>.2){coopTimer=0;coopSend('state',packCoopState(true))}
+ if(coopTimer>=COOP_STATE_INTERVAL){coopTimer=0;sendCoopState()}
 }
 window.coopFrame=coopFrame;
+
+// ----- Acciones y envoltorios del juego individual -----
 const coopActions={attack,dodge,shield:activateShield};
 attack=function(){if(coop.active&&lives<=0)return;if(coop.active&&!coop.host){coopSend('action',{action:'attack'});return}coopActions.attack()};
 dodge=function(){if(coop.active&&lives<=0)return;if(coop.active&&!coop.host){coopSend('action',{action:'dodge'});return}coopActions.dodge()};
@@ -235,15 +436,49 @@ const soloDamage=takeDamage;
 takeDamage=function(message){
  if(!coop.active)return soloDamage(message);
  if(invulnerable>0||paused||lives<=0)return;
- if(guardTime>0){guardTime=0;invulnerable=1;updateUI();return}
- lives=Math.max(0,lives-1);invulnerable=2;beep(145,.2);
- if(!lives&&((coopOtherLives??coop.partner?.lives??0)<=0))endCoop('Ambos aventureros cayeron. Pueden crear otra sala desde el menú.');
+ const wx=player.x*tile+12,wy=player.y*tile;
+ if(guardTime>0){
+  guardTime=0;invulnerable=1;sfx('guard');addBurst(player.x,player.y,'#ffe27a',10,50);addFloater('BLOQUEADO',wx,wy,'#ffe9a0',11);updateUI();return;
+ }
+ lives=Math.max(0,lives-1);invulnerable=2;
+ addBurst(player.x,player.y,'#ff5a6e',12,52);addFloater(lives?'-1 ♥':'¡CAYÓ!',wx,wy,'#ff8d9b',12);
+ // El invitado oye y ve su propio daño al bajar sus vidas; el anfitrión solo reacciona al suyo.
+ if(!coopActingPartner){soloSfx('hurt');damageFlash=.75;shake(5,.22)}
+ if(!lives){
+  if((coopOtherLives??coop.partner?.lives??0)<=0)endCoop('Ambos aventureros cayeron. Pueden crear otra sala desde el menú.');
+  else note('⚠ '+(coopActingPartner?'P2':'P1')+' HA CAÍDO · COMPLETA UNA SALA O RECOGE UNA FLOR PARA REVIVIRLO');
+ }
  updateUI();
 };
 const soloStep=step;
 step=function(dx,dy){if(coop.active&&(coop.gate||lives<=0))return;return soloStep(dx,dy)};
+const soloCompleteChamber=completeChamber;
+completeChamber=function(c){
+ if(!coop.active||!coop.host)return soloCompleteChamber(c);
+ const wasDone=!!(c&&c.done);
+ soloCompleteChamber(c);
+ // Abrir un muro cambia el mapa: se fuerza el envío completo en el siguiente paquete.
+ if(c&&c.done&&!wasDone){coopMapVersion++;coopRevive('SALA SUPERADA · TU COMPAÑERO VUELVE A LA PARTIDA')}
+};
+const soloPickupFx=pickupFx;
+pickupFx=function(x,y,kind){
+ soloPickupFx(x,y,kind);
+ if(coop.active&&coop.host&&(kind==='heal'||kind==='chest'))coopRevive('TU COMPAÑERO VUELVE A LA PARTIDA');
+};
+// El anfitrión comparte avisos, sonidos y partículas para que el invitado vea y oiga la misma aventura.
+const coopSharedSfx=new Set(['slash','hit','guard','shield','dodge','key','relic','heal','chest','chamber','warn','bossIntro','bossDown','victory','revive']);
+note=function(message){soloNote(message);if(coop.active&&coop.host)coopSend('fx',{k:'n',m:String(message).slice(0,140)})};
+sfx=function(name){soloSfx(name);if(coop.active&&coop.host&&coopSharedSfx.has(name))coopSend('fx',{k:'s',n:name})};
+addFloater=function(text,x,y,color,size){soloAddFloater(text,x,y,color,size);if(coop.active&&coop.host)coopSend('fx',{k:'f',t:String(text),x:Math.round(x),y:Math.round(y),c:color,z:size})};
+addBurst=function(x,y,color,count,speed){soloAddBurst(x,y,color,count,speed);if(coop.active&&coop.host)coopSend('fx',{k:'b',x,y,c:color,n:count,s:speed})};
 const soloShowWelcome=showWelcome;
-showWelcome=function(){if(coop.channel)leaveCoop();return soloShowWelcome()};
+showWelcome=function(){
+ if(coop.channel)leaveCoop();
+ const result=soloShowWelcome();
+ // Un enlace de invitación abre el diálogo con el código ya escrito cuando la cuenta está lista.
+ if(coopPendingRoom&&typeof account!=='undefined'&&account){const room=coopPendingRoom;coopPendingRoom='';openCoopDialog(room)}
+ return result;
+};
 const soloTogglePause=togglePause;
 togglePause=function(){
  if(!coop.active)return soloTogglePause();
@@ -257,7 +492,15 @@ togglePause=function(){
   $('modalStart').textContent='▶ CONTINUAR';$('modalStart').disabled=false;
  }else{$('overlay').classList.remove('pause-open');$('overlay').classList.add('hidden')}
 };
-$('coopMenu').onclick=()=>{if(!account)return;$('coopStatus').textContent='Crea una sala o escribe el código de tu compañero.';coopDialog.showModal()};
+
+// ----- Diálogos y controles -----
+function openCoopDialog(room=''){
+ coopStatus(room?'Te invitaron a una sala. Pulsa UNIRME para entrar.':'Crea una sala o escribe el código de tu compañero.');
+ if(room)$('coopCode').value=room;
+ coopDialog.showModal();
+ if(room)$('coopJoin').focus();
+}
+$('coopMenu').onclick=()=>{if(!account)return;openCoopDialog('')};
 $('coopCreate').onclick=()=>connectCoop(true);
 $('coopJoin').onclick=()=>connectCoop(false);
 $('coopStart').onclick=startCoop;
@@ -284,9 +527,9 @@ function coopTargetEnemy(enemy){
  if(!coop.active||!coop.host||!coop.partner||coop.partner.lives<=0)return ()=>{};
  const distance=p=>Math.abs(enemy.x-p.x)+Math.abs(enemy.y-p.y);
  if(lives>0&&distance(player)<=distance(coop.partner.player))return ()=>{};
- const own=localFighter(),previousOther=coopOtherLives,previousFighter=coopOtherFighter;
- coopOtherLives=own.lives;coopOtherFighter=own;installFighter(coop.partner);
- return ()=>{coop.partner=localFighter();installFighter(own);coopOtherLives=previousOther;coopOtherFighter=previousFighter};
+ const own=localFighter(),previousOther=coopOtherLives,previousFighter=coopOtherFighter,previousActing=coopActingPartner;
+ coopOtherLives=own.lives;coopOtherFighter=own;coopActingPartner=true;installFighter(coop.partner);
+ return ()=>{coop.partner=localFighter();installFighter(own);coopOtherLives=previousOther;coopOtherFighter=previousFighter;coopActingPartner=previousActing};
 }
 window.coopTargetEnemy=coopTargetEnemy;
 const soloBossPattern=updateBossPattern;
@@ -300,7 +543,7 @@ const soloActivateChamber=activateChamber;
 activateChamber=function(chamber){
  if(!coop.active)return soloActivateChamber(chamber);
  if(!coop.host||!chamber||chamber.active||chamber.done||activeChamber)return;
- // Gather both players before sealing a shared challenge.
+ // Reúne a los dos jugadores antes de sellar un desafío compartido.
  if(coop.partner){
   const other=coopOtherFighter??coop.partner;
   other.player={...other.player,x:chamber.x,y:chamber.y,drawX:chamber.x,drawY:chamber.y};
@@ -312,7 +555,7 @@ activateChamber=function(chamber){
 function enterCoopView(){
  hideStartMenu();$('overlay').classList.remove('pause-open');$('overlay').classList.add('hidden');
  $('modalStart').disabled=false;$('modalStart').textContent='▶ CONTINUAR';
- document.body.classList.add('playing');
+ document.body.classList.add('playing','coop-on');
  for(const direction of Object.keys(input))input[direction]=false;
  releaseDpad();
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -320,15 +563,33 @@ function enterCoopView(){
 }
 $('coopCopy').onclick=async()=>{
  const code=$('coopCode').value.trim();
- if(!code){$('coopStatus').textContent='Crea una sala para obtener un código.';return}
+ if(!code){coopStatus('Crea una sala para obtener un código.');return}
  try{
   await navigator.clipboard.writeText(code);
-  $('coopStatus').textContent='Código copiado. Envíalo a tu compañero.';
+  coopStatus('Código copiado. Envíalo a tu compañero.');
  }catch{
   const field=$('coopCode');field.focus();field.select();
-  $('coopStatus').textContent='Mantén pulsado el código seleccionado y elige Copiar.';
+  coopStatus('Mantén pulsado el código seleccionado y elige Copiar.');
  }
 };
+function coopInviteLink(){
+ const code=$('coopCode').value.trim().toLowerCase();
+ if(!/^[a-f0-9]{18}$/.test(code))return '';
+ try{return location.origin+location.pathname+'?sala='+code}catch{return ''}
+}
+$('coopShare').onclick=async()=>{
+ const link=coopInviteLink();
+ if(!link){coopStatus('Crea una sala para obtener un enlace.');return}
+ try{
+  if(navigator.share){await navigator.share({title:'Arden: El Laberinto Arcano',text:'Únete a mi sala cooperativa de Arden.',url:link});return}
+ }catch(error){if(error&&error.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(link);coopStatus('Enlace copiado. Envíalo a tu compañero.')}
+ catch{coopStatus('Copia este enlace: '+link)}
+};
+coopPingBtn.addEventListener('pointerdown',event=>{event.preventDefault();coopPing()});
+window.addEventListener('keydown',event=>{
+ if(typeof event.key==='string'&&event.key.toLowerCase()==='p'&&!event.repeat&&coop.active)coopPing();
+});
 
 const soloCloseAccount=closeAccount;
 closeAccount=function(){
@@ -337,12 +598,12 @@ closeAccount=function(){
 };
 $('accountClose').onclick=closeAccount;
 
-// Keep the host simulation alive when the browser suspends its animation frames.
+// Mantiene viva la simulación del anfitrión cuando el navegador suspende sus fotogramas.
 function coopBackgroundTick(){
  if(!coop.active||coopEnded||!coop.host)return;
  const now=performance.now();
  if(now-last<180)return;
- // Advance in bounded steps instead of slowing movement to the background frame rate.
+ // Avanza en pasos acotados en lugar de ralentizar el movimiento al ritmo del segundo plano.
  if(now-last>1000)last=now-1000;
  let remaining=20;
  while(now-last>1&&remaining-->0)loop(Math.min(now,last+50),false);
@@ -350,7 +611,7 @@ function coopBackgroundTick(){
 setInterval(coopBackgroundTick,80);
 function coopInputChanged(){
  if(!coop.active||coop.host||coopEnded)return;
- coopSend('input',{direction:paused||document.querySelector('dialog[open]')?null:coopDirection()});
+ sendCoopInput();
 }
 window.coopInputChanged=coopInputChanged;
 window.addEventListener('keydown',event=>{
@@ -359,3 +620,13 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>{
  if(directionKeys[event.key])coopInputChanged();
 });
+
+// Enlace de invitación: ?sala=<código de 18 caracteres>.
+try{
+ const params=new URLSearchParams(location.search);
+ const room=(params.get('sala')||'').toLowerCase();
+ if(/^[a-f0-9]{18}$/.test(room)){
+  coopPendingRoom=room;
+  if(history.replaceState){params.delete('sala');const rest=params.toString();history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash)}
+ }
+}catch{}
