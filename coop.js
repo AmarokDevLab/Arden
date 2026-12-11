@@ -468,7 +468,7 @@ pickupFx=function(x,y,kind){
 // El anfitrión comparte avisos, sonidos y partículas para que el invitado vea y oiga la misma aventura.
 const coopSharedSfx=new Set(['slash','hit','guard','shield','dodge','key','relic','heal','chest','chamber','warn','bossIntro','bossDown','victory','revive']);
 note=function(message){soloNote(message);if(coop.active&&coop.host)coopSend('fx',{k:'n',m:String(message).slice(0,140)})};
-sfx=function(name){soloSfx(name);if(coop.active&&coop.host&&coopSharedSfx.has(name))coopSend('fx',{k:'s',n:name})};
+sfx=function(name,arg){soloSfx(name,arg);if(coop.active&&coop.host&&coopSharedSfx.has(name))coopSend('fx',{k:'s',n:name})};
 addFloater=function(text,x,y,color,size){soloAddFloater(text,x,y,color,size);if(coop.active&&coop.host)coopSend('fx',{k:'f',t:String(text),x:Math.round(x),y:Math.round(y),c:color,z:size})};
 addBurst=function(x,y,color,count,speed){soloAddBurst(x,y,color,count,speed);if(coop.active&&coop.host)coopSend('fx',{k:'b',x,y,c:color,n:count,s:speed})};
 const soloShowWelcome=showWelcome;

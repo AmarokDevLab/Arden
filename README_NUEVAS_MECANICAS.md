@@ -26,7 +26,7 @@ Rotación por nivel: **Gólem → Espectro → Hechicero**. El gólem marca una 
 - Al ganar: nivel, tiempo, reliquias obtenidas, tipo de jefe, monstruos derrotados y salas completadas. Además se actualizan totales y mejor tiempo.
 - Al perder todas las vidas: se aumenta el contador de muertes.
 - En **Cuenta**: estadísticas y logros derivados de los totales.
-- Al cerrar a mitad de un nivel: el laberinto actual y sus recursos no se guardan; se conserva el último nivel desbloqueado.
+- Al cerrar a mitad de un nivel: la partida se guarda automáticamente en este dispositivo (cada 4 s, al pausar y al salir) y se reanuda con **↺ REANUDAR** desde el menú. No se guarda durante jefes ni dentro de una sala activa.
 
 **Importante:** los logros se derivan de estadísticas guardadas, sin tabla separada de logros. Y las puntuaciones no son antifraude: un cliente web puede falsificar resultados. Para clasificaciones públicas hará falta validar los resultados en un servicio confiable.
 
@@ -34,4 +34,11 @@ Rotación por nivel: **Gólem → Espectro → Hechicero**. El gólem marca una 
 
 - `Could not find the function complete_arden_level_stats`: ejecuta el SQL de actualización y espera a que Supabase recargue su esquema; verifica los permisos de ejecución.
 - `column total_relics does not exist`: ejecuta el SQL de actualización.
-- Pantalla antigua: verifica que se publicó `sw.js` con la caché `arden-quest-pwa-v54-ux-coop` (o superior).
+- Pantalla antigua: verifica que se publicó `sw.js` con la caché `arden-quest-pwa-v55-engage` (o superior).
+
+## Monstruos y puzzles (v55)
+
+- **Demonio:** embiste dos casillas; el aviso marca el recorrido. **Gólem:** guardia frontal; por la espalda recibe +1 de daño. **Espectro:** etéreo, solo recibe daño cuando ataca o está aturdido. **Cíclope:** invoca y dispara.
+- **Élites (desde el nivel 2):** veloz (cian), acorazado (dorado) y volátil (rojo, explota al morir). Dan botín y cargas rúnicas.
+- Un "!" sobre el monstruo avisa cuando te detecta.
+- **Bloques:** 1 bloque (niveles 1-2), 2 (3-5) y 3 (6+). Siempre tienen solución; si un bloque queda atascado, la sala se reinicia.
