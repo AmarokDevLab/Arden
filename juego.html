@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#092824">
+<title>Arden: Mazmorras Arcanas</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/arden-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Arden: Mazmorras Arcanas"></canvas>
+
+<div id="hud" hidden>
+  <div class="stats">
+    <div class="bar hp" title="Vida"><i></i><span></span></div>
+    <div class="bar armor" title="Escudo (se recarga si no recibes daño)"><i></i><span></span></div>
+    <div class="bar energy" title="Energía (la gastan las armas)"><i></i><span></span></div>
+  </div>
+  <div class="floor"><b id="floorLbl">1-1</b><small id="biomeLbl"></small></div>
+  <div class="topright">
+    <span class="coins" id="coins">● 0</span>
+    <canvas id="minimap" width="132" height="132" aria-label="Mapa del piso"></canvas>
+    <button id="pauseBtn" class="icon-btn" aria-label="Pausa">II</button>
+  </div>
+  <div id="bossBar" hidden><b></b><div><i></i></div></div>
+  <div id="weaponCard">
+    <canvas id="wIcon" width="72" height="40"></canvas>
+    <div class="winfo"><b id="wName"></b><small id="wCost"></small></div>
+    <div id="wSecond" title="Cambiar arma (Q / Y)"><canvas id="wIcon2" width="48" height="28"></canvas><kbd class="kb">Q</kbd></div>
+  </div>
+  <div id="skillBox" title="Habilidad (F / clic derecho / LB)">
+    <div class="ring"></div><span id="skillName"></span><kbd class="kb">F</kbd>
+  </div>
+  <div id="hoverCard" hidden></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="banner"><b></b><span></span></div>
+</div>
+
+<div id="touch" hidden>
+  <div class="move-zone"></div>
+  <div class="stick"><div class="knob"></div></div>
+  <button class="t-btn t-fire" aria-label="Atacar">⚔</button>
+  <button class="t-btn t-skill" aria-label="Habilidad">✦<i class="cd"></i></button>
+  <button class="t-btn t-swap" aria-label="Cambiar arma">⇄</button>
+  <button class="t-btn t-dodge" aria-label="Esquivar">»</button>
+  <button class="t-btn t-pause" aria-label="Pausa">II</button>
+</div>
+
+<section class="screen" id="menu">
+  <img class="logo" src="./assets/arden_banner.jpg" alt="Arden">
+  <h1>ARDEN<small>MAZMORRAS ARCANAS</small></h1>
+  <div class="menu-col">
+    <button class="btn primary big" data-act="play">▶ JUGAR</button>
+    <button class="btn" data-act="continue" id="continueBtn" hidden>↺ CONTINUAR</button>
+    <button class="btn" data-act="forge">💎 FORJA</button>
+    <button class="btn" data-act="help">? CÓMO JUGAR</button>
+    <a class="btn ghost" href="./arden_el_caballero_pwa.html">MODO CLÁSICO · LABERINTO, COOPERATIVO Y RANKING</a>
+  </div>
+  <p class="meta-line" id="metaLine"></p>
+  <button class="icon-btn sound" id="soundBtn" aria-label="Sonido">♪</button>
+</section>
+
+<section class="screen" id="select">
+  <h2>ELIGE TU HÉROE</h2>
+  <div class="cards" id="heroCards"></div>
+  <h3>MASCOTA</h3>
+  <div class="cards small" id="petCards"></div>
+  <p class="hint" id="selectHint"></p>
+  <div class="row"><button class="btn" data-act="back">← VOLVER</button><button class="btn primary" data-act="start" id="startBtn">▶ ENTRAR A LA MAZMORRA</button></div>
+</section>
+
+<section class="screen" id="forge">
+  <h2>FORJA <span class="gems" id="forgeGems"></span></h2>
+  <p class="hint">Las gemas se ganan en cada partida (enemigos, pisos, jefes y retos) y nunca se pierden.</p>
+  <div class="cards" id="talentCards"></div>
+  <div class="row"><button class="btn" data-act="back">← VOLVER</button></div>
+</section>
+
+<section class="screen" id="help">
+  <h2>CÓMO JUGAR</h2>
+  <div class="help-grid">
+    <div><h3>Objetivo</h3><p>Cruza 3 mundos de 5 pisos. Al entrar en una sala de combate las puertas se cierran hasta vencer todas las oleadas. Busca el portal para bajar de piso; en el piso 5 de cada mundo espera un jefe.</p></div>
+    <div><h3>Recursos</h3><p><b class="c-hp">Vida</b>: no se regenera. <b class="c-ar">Escudo</b>: absorbe golpes y se recarga si no recibes daño. <b class="c-en">Energía</b>: la gastan las armas mágicas; las armas cuerpo a cuerpo son gratis y destruyen balas.</p></div>
+    <div><h3>Teclado y ratón</h3><p>WASD mover · clic o J atacar (apunta con el ratón) · Espacio esquivar · F o clic derecho habilidad · Q cambiar arma · E recoger · Esc pausa. Sin ratón, el apuntado es automático.</p></div>
+    <div><h3>Mando</h3><p>Stick izq. mover · stick der. apuntar (si no, automático) · A / RT atacar · B esquivar · LB / RB habilidad · Y cambiar arma · X recoger · Start pausa.</p></div>
+    <div><h3>Táctil</h3><p>Arrastra en la mitad izquierda para moverte. ⚔ ataca con apuntado automático y recoge cuando estás junto a un objeto.</p></div>
+    <div><h3>Botín</h3><p>Llevas 2 armas. Los cofres y la tienda dan armas de 5 rarezas: <span class="r0">común</span>, <span class="r1">poco común</span>, <span class="r2">rara</span>, <span class="r3">épica</span> y <span class="r4">legendaria</span>. Tras cada piso eliges una mejora.</p></div>
+  </div>
+  <div class="row"><button class="btn primary" data-act="back">ENTENDIDO</button></div>
+</section>
+
+<section class="screen" id="pause">
+  <h2>PAUSA</h2>
+  <div class="run-info" id="pauseInfo"></div>
+  <div class="menu-col">
+    <button class="btn primary" data-act="resume">▶ CONTINUAR</button>
+    <label class="slider">MÚSICA <input type="range" min="0" max="1" step="0.05" id="volMusic"></label>
+    <label class="slider">EFECTOS <input type="range" min="0" max="1" step="0.05" id="volSfx"></label>
+    <button class="btn" data-act="help">? CONTROLES</button>
+    <button class="btn danger" data-act="abandon">✕ ABANDONAR PARTIDA</button>
+  </div>
+</section>
+
+<section class="screen" id="upgrade">
+  <h2>ELIGE UNA MEJORA</h2>
+  <p class="hint">Se acumula durante toda la partida.</p>
+  <div class="cards" id="upgradeCards"></div>
+</section>
+
+<section class="screen" id="over">
+  <h2 id="overTitle"></h2>
+  <div class="summary" id="overSummary"></div>
+  <div class="row"><button class="btn primary" data-act="again">↻ OTRA PARTIDA</button><button class="btn" data-act="menu">MENÚ</button></div>
+</section>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

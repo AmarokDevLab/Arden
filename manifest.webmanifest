@@ -1,8 +1,8 @@
 {
-  "name": "Arden: El Laberinto Arcano",
+  "name": "Arden: Mazmorras Arcanas",
   "short_name": "Arden Arcano",
-  "description": "Arden explora un laberinto cambiante de desafíos, cofres, monstruos y guardianes.",
-  "start_url": "./arden_el_caballero_pwa.html",
+  "description": "Arden cruza mazmorras de salas cerradas, armas mágicas y jefes en un roguelite de acción.",
+  "start_url": "./juego.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#071e21",

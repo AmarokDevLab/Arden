@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arden: El Laberinto Arcano</title>
+<title>Arden: Mazmorras Arcanas</title>
 <script>
-  const game = new URL('./arden_el_caballero_pwa.html', window.location.href);
+  // Las invitaciones del cooperativo (?sala=) siguen abriendo el modo clásico.
+  const target = new URLSearchParams(location.search).has('sala') ? './arden_el_caballero_pwa.html' : './juego.html';
+  const game = new URL(target, window.location.href);
   game.search = window.location.search;
   game.hash = window.location.hash;
   window.location.replace(game.href);
 </script>
 </head>
 <body>
-  <a href="./arden_el_caballero_pwa.html">Abrir Arden: El Laberinto Arcano</a>
+  <a href="./juego.html">Abrir Arden: Mazmorras Arcanas</a>
 </body>
 </html>
