@@ -12,7 +12,8 @@ for(const level of [1,2,3]) for(const kind of kinds){
  }else if(kind==='dart'){
   run(client,'updateRoomChallenge(8)');assert(run(client,'testRoom.done'));
  }else if(kind==='blocks'){
-  run(client,'player.x=testRoom.x;player.y=testRoom.y-2;step(0,1);step(0,1)');
+  // Los bloques se generan en línea recta con su placa: se empuja cada uno hasta ella.
+  run(client,"for(let i=0;i<testRoom.blocks.length;i++){const b=testRoom.blocks[i],g=testRoom.goals[i],dx=Math.sign(g.x-b.x),dy=Math.sign(g.y-b.y),k=Math.abs(g.x-b.x)+Math.abs(g.y-b.y);player.x=b.x-dx;player.y=b.y-dy;for(let s=0;s<k;s++)step(dx,dy)}");
   assert(run(client,'testRoom.done'),'block puzzle must be solvable');
  }else if(kind==='lure'){
   run(client,'enemy=enemies.find(e=>e.chamber===testRoom);enemy.x=testRoom.goal.x;enemy.y=testRoom.goal.y;updateRoomChallenge(.4)');

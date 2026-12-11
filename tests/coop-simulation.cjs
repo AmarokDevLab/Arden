@@ -207,6 +207,23 @@ if (require.main === module) (async () => {
   const versionBefore = run(host, 'coopMapVersion');
   run(host, "testRoomB=chambers.find(room=>!room.done&&room!==testCoopRoom);withPartner(()=>completeChamber(testRoomB))");
   assert.ok(run(host, 'coopMapVersion') > versionBefore, 'Completing a room must schedule a map refresh');
+  // v3: aunque el estado viaja por partes (mapa, objetos/salas y niebla solo si cambian),
+  // el invitado debe terminar viendo exactamente el mismo mundo que el anfitrión.
+  frames(host, guest, 1);
+  const snap = "JSON.stringify({maze,items:[...items],chambers:chambers.map(c=>[c.kind,c.done,c.active,c.x,c.y,[...c.area].sort((a,b)=>a-b).join(','),c.blocks,c.goals]),enemies:enemies.map(e=>[e.type,e.x,e.y,e.hp,e.elite||null]),trap:[...trapCells]})";
+  assert.equal(run(guest, snap), run(host, snap), 'Guest world (map, items, rooms, enemies) must match the host');
+  const seenHost = run(host, "seen.map(r=>Array.from(r).join('')).join('')");
+  const seenGuest = run(guest, "seen.map(r=>Array.from(r).join('')).join('')");
+  for (let i = 0; i < seenHost.length; i++) if (seenHost[i] === '1') assert.equal(seenGuest[i], '1', 'Guest must know every cell the host revealed');
+  // Una sala nueva con bloques y un objeto recogido también llegan al invitado.
+  run(host, "items.set(id(2,1),'flower');chambers[0].blocks=[{x:3,y:3}];chambers[0].goals=[{x:4,y:3}]");
+  frames(host, guest, 1);
+  assert.equal(run(guest, "items.get(id(2,1))"), 'flower', 'Item changes must reach the guest');
+  assert.equal(run(guest, "JSON.stringify(chambers[0].blocks)"), '[{"x":3,"y":3}]', 'Room changes must reach the guest');
+  // La niebla descubierta por el anfitrión llega como lista de casillas nuevas.
+  run(host, "seen[40][40]=1;seen[40][41]=1");
+  frames(host, guest, 1);
+  assert.equal(run(guest, "seen[40][40]+seen[40][41]"), 2, 'Newly revealed cells must reach the guest');
   // Shared effects: notes from the host appear on the guest.
   run(host, "note('✦ PRUEBA DE AVISO')");
   flush();
@@ -248,4 +265,4 @@ if (require.main === module) (async () => {
   process.exitCode = 1;
 });
 
-module.exports = { createClient, run };
+module.exports = { createClient, run, frames, flush, key };

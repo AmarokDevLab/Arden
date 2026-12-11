@@ -63,7 +63,7 @@ async function leaveCoop(message=''){
  const channel=coop.channel;
  if(channel)coopSend('leave');
  Object.assign(coop,{active:false,host:false,channel:null,peer:null,partner:null,gate:false});
- coopSubscribed=false;coopRemoteInput=null;coopEnded=false;coopLocalPaused=false;coopHostPaused=false;coopRoom='';coopHostId='';
+ coopSubscribed=false;coopRemoteInput=null;coopEnded=false;coopFxQueue.length=0;coopColdSig='';coopSeenSent=null;coopLocalPaused=false;coopHostPaused=false;coopRoom='';coopHostId='';
  coopPings.length=0;coopLastQuality='';coopLastHearts='';coopHud.hidden=true;document.body.classList.remove('coop-on');
  coopGate.close();coopDialog.close();$('continueGame').disabled=false;$('practiceStart').disabled=false;
  if(channel)await db.removeChannel(channel);
@@ -107,8 +107,9 @@ async function connectCoop(host){
 }
 function coopSafeColor(value){return typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value)?value:'#fff6c4'}
 function receiveFx(data){
+ if(data.k==='m'&&Array.isArray(data.list)){for(const item of data.list.slice(0,40))if(item&&item.k!=='m')receiveFx(item);return}
  if(data.k==='n'&&typeof data.m==='string')soloNote(data.m.slice(0,140));
- else if(data.k==='s'&&typeof data.n==='string'&&SFX[data.n])soloSfx(data.n);
+ else if(data.k==='s'&&typeof data.n==='string'&&SFX[data.n])soloSfx(data.n,typeof data.a==='string'?data.a.slice(0,8):undefined);
  else if(data.k==='f'&&typeof data.t==='string')soloAddFloater(data.t.slice(0,24),Number(data.x)||0,Number(data.y)||0,coopSafeColor(data.c),Math.min(18,Number(data.z)||11));
  else if(data.k==='b')soloAddBurst(Number(data.x)||0,Number(data.y)||0,coopSafeColor(data.c),Math.min(30,Number(data.n)||8),Math.min(100,Number(data.s)||46));
 }
@@ -140,7 +141,7 @@ function receiveCoop(message){
   }
   if(type==='ready'&&coop.gate){coop.ready.add(client);tryCoopGate()}
   if(type==='cancelGate'&&coop.gate)cancelCoopGate();
-  if(type==='needMap')coopMapAt=0;
+  if(type==='needMap')coopSentMap=-1;
  }else{
   if(type==='state'){
    applyCoopState(data);
@@ -153,24 +154,80 @@ function receiveCoop(message){
 }
 
 // ----- Estado compartido -----
-function packRows(rows){return rows.map(row=>Array.from(row,v=>v?1:0).join(''))}
-function packCoopState(includeMap){
- const chamberIndex=c=>c?chambers.indexOf(c):-1;
- const cleanEnemy=e=>{const {chamber,summonedBy,...rest}=e;return {...rest,chamberIndex:chamberIndex(chamber)}};
- return {version:coopMapVersion,sequence:++coop.sequence,level,seed,labyrinthType,width,height,exit,start,
-  keys,totalKeys,relics,totalRelics,elapsed,won,gameOver,paused,gate:coop.gate,
-  map:includeMap?{maze:packRows(maze),seen:packRows(seen),trapCells:[...trapCells]}:null,
-  items:[...items],chambers:chambers.map(c=>({...c,area:[...c.area]})),
-  active:chamberIndex(activeChamber),enemies:enemies.map(cleanEnemy),bossIndex:enemies.indexOf(boss),bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,
-  projectiles:projectiles.map(p=>{const {chamber,...rest}=p;return {...rest,chamberIndex:chamberIndex(chamber)}}),
-  chestsOpened,clearedChambers,monstersSlain,own:localFighter(),guest:coop.partner};
+// Los bits del mapa y de la niebla viajan empaquetados: 6 casillas por carácter (sin btoa/atob).
+function packBits(rows,w,h){
+ let out='',acc=0,bits=0;
+ for(let y=0;y<h;y++){const row=rows[y];for(let x=0;x<w;x++){
+  if(row[x])acc|=1<<bits;
+  if(++bits===6){out+=String.fromCharCode(63+acc);acc=0;bits=0}
+ }}
+ return bits?out+String.fromCharCode(63+acc):out;
 }
+function unpackBits(text,w,h,makeRow){
+ const rows=[];let n=0;
+ for(let y=0;y<h;y++){const row=makeRow();for(let x=0;x<w;x++,n++)row[x]=((text.charCodeAt((n/6)|0)-63)>>(n%6))&1;rows.push(row)}
+ return rows;
+}
+// El área de una sala siempre es el cuadrado 5×5 alrededor de su centro: no hace falta enviarla.
+const coopChamberArea=c=>{const set=new Set();for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set.add(id(c.x+dx,c.y+dy));return set};
+const coopChambersData=()=>chambers.map(c=>{const {area,...rest}=c;return rest});
+const coopRound=v=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*100)/100:v;
+const coopSlim=o=>o&&typeof o==='object'&&!Array.isArray(o)?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,coopSlim(v)])):coopRound(o);
+// Estado "caliente" (cada paquete) y estado "frío" (objetos y salas: solo si cambian).
+function packCoopState(includeMap,includeCold=includeMap){
+ const chamberIndex=c=>c?chambers.indexOf(c):-1;
+ // Se omiten los campos vacíos (0, false, null) y se redondean decimales: el invitado usa los valores por defecto.
+ const cleanEnemy=e=>{
+  const {chamber,summonedBy,drawX,drawY,...rest}=e,out={};
+  for(const [k,v] of Object.entries(rest))if(v||k==='dir'||k==='x'||k==='y'||k==='hp'||k==='maxHp'||k==='type')out[k]=coopRound(v);
+  out.chamberIndex=chamberIndex(chamber);return out;
+ };
+ const state={version:coopMapVersion,sequence:++coop.sequence,level,seed,labyrinthType,width,height,exit,start,
+  keys,totalKeys,relics,totalRelics,elapsed:Math.round(elapsed*100)/100,won,gameOver,paused,gate:coop.gate,
+  map:includeMap?{w:width,h:height,maze:packBits(maze,width,height),seen:packBits(seen,width,height),trap:[...trapCells]}:null,
+  active:chamberIndex(activeChamber),enemies:enemies.map(cleanEnemy),bossIndex:enemies.indexOf(boss),bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,
+  projectiles:projectiles.map(p=>{const {chamber,drawX,drawY,...rest}=p;return {...rest,chamberIndex:chamberIndex(chamber)}}),
+  blasts:blasts.map(b=>({x:b.x,y:b.y,t:Math.round(b.t*100)/100,total:b.total})),
+  chestsOpened,clearedChambers,monstersSlain,own:coopSlim(localFighter()),guest:coopSlim(coop.partner)};
+ if(includeCold){state.items=[...items];state.chambers=coopChambersData()}
+ return state;
+}
+let coopColdSig='',coopColdAt=0,coopSeenSent=null,coopSeenAt=0;
+// Casillas descubiertas desde el último paquete (la niebla solo crece).
+function coopSeenDelta(){
+ const n=width*height;
+ if(!coopSeenSent||coopSeenSent.length!==n)coopSeenSent=new Uint8Array(n);
+ const add=[];
+ for(let y=0;y<height;y++){const row=seen[y];for(let x=0;x<width;x++){const i=y*width+x;if(row[x]&&!coopSeenSent[i]){coopSeenSent[i]=1;add.push(i)}}}
+ return add;
+}
+const coopFxQueue=[];let coopFxTimer=0;
 function sendCoopState(forceMap=false){
  const now=performance.now();
- // El mapa solo viaja al cambiar o cada pocos segundos para corregir la niebla; el resto es ligero.
- const withMap=forceMap||coopSentMap!==coopMapVersion||now-coopMapAt>COOP_MAP_INTERVAL;
- if(withMap){coopSentMap=coopMapVersion;coopMapAt=now}
- coopSend('state',packCoopState(withMap));
+ // El mapa solo viaja cuando cambia (un muro nuevo). La niebla y los objetos, solo si cambian.
+ const withMap=forceMap||coopSentMap!==coopMapVersion;
+ let state;
+ if(withMap){
+  coopSentMap=coopMapVersion;coopMapAt=now;
+  state=packCoopState(true);
+  coopColdSig=JSON.stringify([state.items,state.chambers]);coopColdAt=now;coopSeenSent=null;coopSeenDelta();coopSeenAt=now;
+ }else{
+  state=packCoopState(false,false);
+  const cold=[[...items],coopChambersData()],sig=JSON.stringify(cold);
+  // También se reenvía cada 4 s para recuperarse de un paquete perdido.
+  if(sig!==coopColdSig||now-coopColdAt>4000){coopColdSig=sig;coopColdAt=now;state.items=cold[0];state.chambers=cold[1]}
+  const add=coopSeenDelta();
+  if(add.length&&add.length<=400)state.seenAdd=add;
+  // La niebla completa se reenvía si hubo un salto grande y cada 6 s por si se perdió un paquete.
+  if((add.length>400)||now-coopSeenAt>6000){coopSeenAt=now;state.seen=packBits(seen,width,height);delete state.seenAdd}
+ }
+ coopSend('state',state);
+}
+// Efectos (sonidos, partículas, números) se agrupan en un solo mensaje cada pocos milisegundos.
+function coopQueueFx(item){coopFxQueue.push(item);if(coopFxQueue.length>=30)coopFlushFx()}
+function coopFlushFx(){
+ if(!coopFxQueue.length)return;
+ coopSend('fx',{k:'m',list:coopFxQueue.splice(0,40)});
 }
 function keepSmooth(previous,index,next){
  const old=previous[index];
@@ -187,12 +244,31 @@ function applyCoopState(s){
   const joining=!coop.active;
   coop.received=s.sequence;
   if(s.map){
-   maze=s.map.maze.map(row=>Array.from(row,Number));
-   seen=s.map.seen.map(row=>Uint8Array.from(row,Number));
-   trapCells=new Set(s.map.trapCells);coopReceivedMap=s.version;
+   if(Array.isArray(s.map.maze)){
+    // Formato antiguo (filas de texto), por si el anfitrión usa una versión anterior.
+    maze=s.map.maze.map(row=>Array.from(row,Number));
+    seen=s.map.seen.map(row=>Uint8Array.from(row,Number));
+    trapCells=new Set(s.map.trapCells);
+   }else{
+    const w=s.map.w,h=s.map.h;
+    maze=unpackBits(s.map.maze,w,h,()=>Array(w).fill(0));
+    if(typeof s.map.seen==='string')seen=unpackBits(s.map.seen,w,h,()=>new Uint8Array(w));
+    trapCells=new Set(s.map.trap);
+   }
+   coopReceivedMap=s.version;
   }
   ({level,seed,labyrinthType,width,height,exit,start,keys,totalKeys,relics,totalRelics,elapsed,won,gameOver,bossName,bossWarning,bossDefeated,bossStarted,bossArenaMode,chestsOpened,clearedChambers,monstersSlain}=s);
-  items=new Map(s.items);chambers=s.chambers.map(c=>({...c,area:new Set(c.area)}));
+  // La niebla solo crece: se une con la que ya conoce el invitado.
+  if(typeof s.seen==='string'&&seen.length===height){
+   const rows=unpackBits(s.seen,width,height,()=>new Uint8Array(width));
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(rows[y][x])seen[y][x]=1;
+  }
+  if(Array.isArray(s.seenAdd)&&seen.length===height){
+   for(const i of s.seenAdd.slice(0,2000)){if(Number.isInteger(i)&&i>=0&&i<width*height){const x=i%width;seen[(i-x)/width][x]=1}}
+  }
+  if(Array.isArray(s.items))items=new Map(s.items);
+  if(Array.isArray(s.chambers))chambers=s.chambers.map(c=>({...c,area:c.area?new Set(c.area):coopChamberArea(c)}));
+  blasts=Array.isArray(s.blasts)?s.blasts.slice(0,12).map(b=>({x:Number(b.x)||0,y:Number(b.y)||0,t:Number(b.t)||0,total:Number(b.total)||.9})):[];
   activeChamber=chambers[s.active]??null;
   const previousEnemies=enemies,previousProjectiles=projectiles;
   enemies=s.enemies.map((e,i)=>({...keepSmooth(previousEnemies,i,e),chamber:chambers[e.chamberIndex]??null}));
@@ -390,7 +466,8 @@ function coopFrame(dt){
   for(const projectile of projectiles){projectile.drawX+=(projectile.x-projectile.drawX)*smooth;projectile.drawY+=(projectile.y-projectile.drawY)*smooth}
   if(coop.partner?.player){const other=coop.partner.player;other.drawX+=(other.x-other.drawX)*smooth;other.drawY+=(other.y-other.drawY)*smooth}
   // Se reenvía la dirección cada pocos instantes para que una pérdida de paquete nunca deje a P2 corriendo.
-  if(coopInputTimer>COOP_INPUT_REFRESH){coopInputTimer=0;sendCoopInput()}
+  // Con una tecla pulsada se refresca rápido; en reposo basta una vez por segundo.
+  if(coopInputTimer>(coopDirection()?COOP_INPUT_REFRESH:1)){coopInputTimer=0;sendCoopInput()}
   return;
  }
  if(!paused&&!showMap&&!coop.gate&&coop.partner){
@@ -415,7 +492,10 @@ function coopFrame(dt){
   }
  }
  if(coop.gate){paused=true}
- if(coopTimer>=COOP_STATE_INTERVAL){coopTimer=0;sendCoopState()}
+ coopFxTimer+=dt;
+ if(coopFxTimer>=.06){coopFxTimer=0;coopFlushFx()}
+ // Con la red lenta se envía con menos frecuencia para no saturar el canal.
+ if(coopTimer>=(coopLastQuality==='ok'||!coopLastQuality?COOP_STATE_INTERVAL:.2)){coopTimer=0;sendCoopState()}
 }
 window.coopFrame=coopFrame;
 
@@ -466,11 +546,11 @@ pickupFx=function(x,y,kind){
  if(coop.active&&coop.host&&(kind==='heal'||kind==='chest'))coopRevive('TU COMPAÑERO VUELVE A LA PARTIDA');
 };
 // El anfitrión comparte avisos, sonidos y partículas para que el invitado vea y oiga la misma aventura.
-const coopSharedSfx=new Set(['slash','hit','guard','shield','dodge','key','relic','heal','chest','chamber','warn','bossIntro','bossDown','victory','revive']);
+const coopSharedSfx=new Set(['slash','hit','guard','shield','dodge','key','relic','heal','chest','chamber','warn','bossIntro','bossDown','victory','revive','boom','loot','shieldEnd','dodgeReady']);
 note=function(message){soloNote(message);if(coop.active&&coop.host)coopSend('fx',{k:'n',m:String(message).slice(0,140)})};
-sfx=function(name,arg){soloSfx(name,arg);if(coop.active&&coop.host&&coopSharedSfx.has(name))coopSend('fx',{k:'s',n:name})};
-addFloater=function(text,x,y,color,size){soloAddFloater(text,x,y,color,size);if(coop.active&&coop.host)coopSend('fx',{k:'f',t:String(text),x:Math.round(x),y:Math.round(y),c:color,z:size})};
-addBurst=function(x,y,color,count,speed){soloAddBurst(x,y,color,count,speed);if(coop.active&&coop.host)coopSend('fx',{k:'b',x,y,c:color,n:count,s:speed})};
+sfx=function(name,arg){soloSfx(name,arg);if(coop.active&&coop.host&&coopSharedSfx.has(name))coopQueueFx({k:'s',n:name,a:typeof arg==='string'?arg:undefined})};
+addFloater=function(text,x,y,color,size){soloAddFloater(text,x,y,color,size);if(coop.active&&coop.host)coopQueueFx({k:'f',t:String(text),x:Math.round(x),y:Math.round(y),c:color,z:size})};
+addBurst=function(x,y,color,count,speed){soloAddBurst(x,y,color,count,speed);if(coop.active&&coop.host)coopQueueFx({k:'b',x,y,c:color,n:count,s:speed})};
 const soloShowWelcome=showWelcome;
 showWelcome=function(){
  if(coop.channel)leaveCoop();

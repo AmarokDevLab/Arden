@@ -784,6 +784,21 @@ body:has(#overlay.menu-open) #mapBtn,body:has(#overlay.menu-open) #pauseTouch{di
 /* Pantallas grandes: más aire */
 @media(min-width:1500px) and (min-height:800px){#overlay.menu-open #startMenu{width:min(1280px,100%)}}
 
+/* ===== Mando: anillo de enfoque visible al navegar con el control ===== */
+body.gp-nav :focus{outline:3px solid #ffe27a!important;outline-offset:3px}
+body.gp-nav .pixel-btn:focus{transform:translateY(-1px);box-shadow:0 0 14px #ffe27a99}
+/* ===== Reto diario ===== */
+.daily-card{min-width:0;padding:12px 14px;border-radius:14px;border:1px solid #d9a64f;background:linear-gradient(150deg,#2b1f3d,#13243a 60%,#10282a);box-shadow:0 0 0 1px #00000066,0 10px 24px #0008;color:#f3ead0;display:grid;gap:7px}
+.daily-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.daily-head strong{font:10px/1.5 'Press Start 2P',monospace;color:#ffd774;letter-spacing:.03em}
+#dailyStreak{font:700 12px/1 system-ui,sans-serif;color:#ffb36b}
+#dailyInfo{margin:0;font:600 13px/1.5 system-ui,sans-serif;color:#d9e8dc}
+#dailyRows{margin:0;padding:0;list-style:none;display:grid;gap:3px;font:600 12px/1.4 system-ui,sans-serif}
+#dailyRows li{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;background:#0a1d1c99}
+#dailyRows li.is-me{outline:1px solid #9bce99}
+#dailyRows strong{color:#ffd774;white-space:nowrap}
+#overlay.menu-open .start-buttons #dailyBtn{min-height:48px;background:linear-gradient(145deg,#7a4fb8,#3d2370);border-color:#c9a8ff;color:#fff}
+@media(max-height:520px) and (min-width:560px){.daily-card{grid-column:1/-1;padding:8px 10px}#dailyRows{display:none}#dailyInfo{font-size:12px}}
 /* ===== Reanudar partida ===== */
 #resumeRun[hidden]{display:none!important}
 #overlay.menu-open .start-buttons #resumeRun{
@@ -856,7 +871,7 @@ body:has(#overlay.menu-open) #mapBtn,body:has(#overlay.menu-open) #pauseTouch{di
  <div class="start-menu-body">
   <img class="start-banner" src="./assets/arden_banner.jpg" alt="Arden: El Laberinto Arcano">
   <div><p id="menuProgress" class="start-overline">Cargando progreso…</p></div>
-  <div class="start-buttons"><button id="resumeRun" class="pixel-btn primary" hidden>↺ REANUDAR PARTIDA</button><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><button id="coopMenu" class="pixel-btn">COOPERATIVO · 2 JUGADORES</button><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
+  <div class="start-buttons"><button id="resumeRun" class="pixel-btn primary" hidden>↺ REANUDAR PARTIDA</button><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><button id="coopMenu" class="pixel-btn">COOPERATIVO · 2 JUGADORES</button><div class="daily-card" id="dailyCard"><div class="daily-head"><strong>⚡ RETO DIARIO</strong><span id="dailyStreak"></span></div><p id="dailyInfo"></p><ol id="dailyRows"></ol><button id="dailyBtn" class="pixel-btn">⚡ JUGAR EL RETO DE HOY</button></div><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
  </div>
  <section class="ranking-preview" aria-labelledby="rankingPreviewTitle"><h2 id="rankingPreviewTitle">🏆 SALON DE LEYENDAS</h2><p class="rank-sub">Top 5 por niveles completados</p><p id="rankingPersonalProgress" class="rank-sub" hidden></p><ol id="rankingPreviewRows" aria-live="polite"><li><span>Inicia sesión para ver la clasificación.</span></li></ol><button id="rankingMenu" class="pixel-btn">VER CLASIFICACIÓN</button></section>
  <section id="leaderboardView" aria-label="Clasificación de jugadores">
@@ -873,6 +888,7 @@ body:has(#overlay.menu-open) #mapBtn,body:has(#overlay.menu-open) #pauseTouch{di
   <div><dt><kbd>Q</kbd></dt><dd>Activar un escudo guardado</dd></div>
   <div><dt><kbd>M</kbd></dt><dd>Abrir o cerrar el mapa</dd></div>
   <div><dt><kbd>Esc</kbd></dt><dd>Pausar o reanudar</dd></div>
+  <div><dt>🎮 Mando</dt><dd>Stick o cruceta: mover · A atacar · B esquivar · X escudo · Y mapa · Start pausa</dd></div>
  </dl>
  <dl class="controls-touch">
   <div><dt>▲ ◀ ▼ ▶ Cruceta</dt><dd>Mantén pulsada una flecha para moverte.</dd></div>
@@ -1062,7 +1078,7 @@ const MUSIC_SET={
  explore:{golem:{bpm:98,tr:0,arp:'triangle'},specter:{bpm:86,tr:-2,arp:'sine'},mage:{bpm:106,tr:3,arp:'square'}},
  boss:{golem:{bpm:132,tr:0},specter:{bpm:126,tr:-2},mage:{bpm:142,tr:3}}
 };
-const MUSIC_LEVEL=.3,MUSIC_DUCK=.09;
+const MUSIC_LEVEL=.4,MUSIC_DUCK=.1;
 let scoreTimer, scoreBus, scoreKey=null, scoreBar=0, scoreTime=0, scoreDuck=null;
 function startScore(){
  if(!audioOn||document.hidden)return;
@@ -1226,11 +1242,13 @@ function ensureAudio(){
   audioContext??=new Ctx();
   if(!audioMaster){
    audioMaster=audioContext.createDynamicsCompressor();
-   audioMaster.threshold.value=-14;audioMaster.ratio.value=5;audioMaster.attack.value=.004;audioMaster.release.value=.18;
+   audioMaster.threshold.value=-12;audioMaster.knee.value=8;audioMaster.ratio.value=10;audioMaster.attack.value=.004;audioMaster.release.value=.18;
    const out=audioContext.createGain();out.gain.value=.9;
    audioMaster.connect(out);out.connect(audioContext.destination);
    musicBus=audioContext.createGain();sfxBus=audioContext.createGain();
-   musicBus.connect(audioMaster);sfxBus.connect(audioMaster);
+   // Ganancia de entrada (+volumen) antes del compresor, que actúa como limitador para no distorsionar.
+   const boost=audioContext.createGain();boost.gain.value=2.4;boost.connect(audioMaster);
+   musicBus.connect(boost);sfxBus.connect(boost);
    applyAudioPrefs();
   }
   return true;
@@ -1312,7 +1330,7 @@ const SFX={
  revive(t){[392,523,659,784,1047].forEach((f,i)=>noteTone(f,t+i*.07,.3,{type:'sine',vol:.11}))}
 };
 const sfxLast={};
-function sfx(name,arg){
+function sfx(name,arg){gpRumbleFor(name);
  if(!audioOn||!SFX[name]||!ensureAudio())return;
  try{
   if(audioContext.state==='suspended')audioContext.resume();
@@ -1382,7 +1400,7 @@ function takeDamage(message){
   }else{
    $('modalTitle').textContent='FIN DE LA AVENTURA';
    $('modalSub').textContent='EL LABERINTO VENCIÓ A ARDEN';
-   $('modalText').textContent=`Reuniste ${keys}/${totalKeys} llaves, abriste ${chestsOpened} cofres y exploraste ${Math.floor(explored/Math.max(1,walkable)*100)}%. Inténtalo con otro laberinto.`;
+   $('modalText').textContent=`Reuniste ${keys}/${totalKeys} llaves, abriste ${chestsOpened} cofres y exploraste ${Math.floor(explored/Math.max(1,walkable)*100)}%. ${dailyMode?'El reto de hoy sigue abierto: vuelve a intentarlo.':'Inténtalo con otro laberinto.'}`;
    $('modalStart').textContent='↻ REINTENTAR';
   }
   $('overlay').classList.remove('hidden');
@@ -2385,7 +2403,7 @@ if(slashTime>0){
 }
 // Screen corner compass helps find the distant exit only after discovering its location.
 }
-function victory(){clearRun();
+function victory(){clearRun();if(dailyMode){dailyVictory();return}
  if(practiceMode){
   won=true;paused=true;showMap=false;updateMapControls();setOverlayRoster(false);
   $('modalTitle').textContent='¡JEFE DERROTADO!';
@@ -2438,7 +2456,7 @@ async function refreshRankingPreview(){
   if(account?.id===userId)showMessage('Clasificación no disponible.');
  }
 }
-function showWelcome(){saveRun();
+function showWelcome(){saveRun();if(dailyMode){dailyMode=false;level=Math.max(1,Number(accountProgress?.current_level)||1)}
  if(practiceMode)level=Number(accountProgress?.current_level)||1;
  practiceMode=false;
  $('overlay').classList.remove('pause-open');
@@ -2452,7 +2470,8 @@ function showWelcome(){saveRun();
   personal.textContent='Tu marca guardada · '+completed+(completed===1?' nivel completado':' niveles completados');
  }
  $('menuProgress').textContent='NIVEL '+(accountProgress?.current_level||level)+' · '+(accountProgress?.completed_levels||0)+' COMPLETADOS';
- $('continueGame').textContent='▶ CONTINUAR · NIVEL '+(accountProgress?.current_level||level);
+ refreshDailyCard();
+  $('continueGame').textContent='▶ CONTINUAR · NIVEL '+(accountProgress?.current_level||level);
   refreshResumeButton();
 }
 function hideStartMenu(){$('overlay').classList.remove('menu-open');$('startMenu').classList.remove('show-ranking')}
@@ -2594,7 +2613,7 @@ function saveRun(){
  try{
   const k=runKey();if(!k||!started||!maze.length)return;
   if(gameOver||won){clearRun();return}
-  if(practiceMode||bossArenaMode||bossStarted||(boss&&!bossDefeated)||activeChamber||window.coop?.active)return;
+  if(practiceMode||dailyMode||bossArenaMode||bossStarted||(boss&&!bossDefeated)||activeChamber||window.coop?.active)return;
   localStorage.setItem(k,JSON.stringify({
    v:1,t:Date.now(),level,seed,px:player.x,py:player.y,face:player.face??1,lives,armor,keys,relics,elapsed,weaponCharges,runUpgrade,
    monstersSlain,clearedChambers,chestsOpened,explored,bossDefeated,seen:packSeen(),items:[...items],walls:wallsOpened,
@@ -2638,6 +2657,202 @@ function totalKeysOf(d){return Math.min(6,3+Math.floor((d.level-1)/2))}
 setInterval(saveRun,4000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun()});
 addEventListener('pagehide',saveRun);
+// ===== v10 · Reto diario: el mismo laberinto para todos, con puntuación, racha y clasificación =====
+var dailyMode=false,dailyRunKey='';
+const DAILY_BOSS_NAME={golem:'Gólem',specter:'Espectro',mage:'Hechicero'};
+function dailyKey(d=new Date()){return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}
+function dailyHash(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+// La semilla y el nivel salen solo de la fecha (UTC): todos juegan exactamente el mismo laberinto.
+function dailyInfo(key=dailyKey()){
+ const day=Math.floor(Date.parse(key+'T00:00:00Z')/864e5);
+ const lv=2+(((day%4)+4)%4);
+ return {key,seed:dailyHash('arden-daily-'+key),level:lv,boss:DAILY_BOSS_NAME[BOSS_TYPES[(lv-1)%BOSS_TYPES.length]]};
+}
+function dailyStoreKey(){return account?.id?'arden-daily-v1:'+account.id:null}
+function readDaily(){
+ const empty={streak:0,last:'',best:{}};
+ try{const k=dailyStoreKey();return k?{...empty,...JSON.parse(localStorage.getItem(k)||'null')}:empty}catch(e){return empty}
+}
+function writeDaily(data){
+ try{
+  const k=dailyStoreKey();if(!k)return;
+  const keep=Object.keys(data.best).sort().slice(-30);
+  data.best=Object.fromEntries(keep.map(d=>[d,data.best[d]]));
+  localStorage.setItem(k,JSON.stringify(data));
+ }catch(e){}
+}
+function dailyStreakNow(data){
+ const today=dailyKey(),yesterday=dailyKey(new Date(Date.now()-864e5));
+ return data.last===today||data.last===yesterday?data.streak:0;
+}
+function dailyScore(){return relics*100+monstersSlain*20+Math.max(0,lives)*150+Math.max(0,900-Math.floor(elapsed))*2}
+const fmtDailyTime=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function beginDaily(){
+ if(!account||!accountProgress)return;
+ const info=dailyInfo();
+ dailyMode=true;practiceMode=false;dailyRunKey=info.key;
+ hideStartMenu();level=info.level;generate(info.seed);
+ startScore();enterFullscreen();started=true;paused=false;won=false;gameOver=false;
+ document.body.classList.add('playing');$('overlay').classList.remove('pause-open');$('overlay').classList.add('hidden');updateMapControls();
+ note('⚡ RETO DIARIO · MISMO LABERINTO PARA TODOS LOS JUGADORES');
+}
+async function dailyVictory(){
+ hideStartMenu();won=true;paused=true;showMap=false;updateMapControls();setOverlayRoster(false);sfx('victory');
+ const key=dailyRunKey||dailyKey(),seconds=Math.floor(elapsed),score=dailyScore(),data=readDaily();
+ const previous=data.best[key],record=!previous||score>previous.score;
+ if(record)data.best[key]={score,seconds,relics};
+ if(data.last!==key){
+  const before=dailyKey(new Date(Date.parse(key+'T00:00:00Z')-864e5));
+  data.streak=data.last===before?data.streak+1:1;data.last=key;
+ }
+ writeDaily(data);
+ const base='Tiempo '+fmtDailyTime(seconds)+' · '+relics+' reliquias · '+lives+' vidas · 🔥 racha de '+data.streak+(data.streak===1?' día':' días')+'. Mañana habrá un laberinto nuevo.';
+ $('modalTitle').textContent='¡RETO DIARIO SUPERADO!';
+ $('modalSub').textContent='PUNTUACIÓN '+score.toLocaleString('es-MX')+(record&&previous?' · ¡NUEVO RÉCORD!':'');
+ $('modalText').textContent=base;
+ $('modalStart').textContent='⌛ ENVIANDO MARCA…';$('modalStart').disabled=true;$('overlay').classList.remove('hidden');
+ try{
+  const {error}=await db.rpc('submit_arden_daily',{p_day:key,p_score:score,p_seconds:seconds,p_relics:relics});
+  if(error)throw error;
+  $('modalSub').textContent+=' · PUBLICADA ✓';
+ }catch(e){$('modalText').textContent=base+' La clasificación en línea del reto no está disponible por ahora; tu marca queda guardada en este dispositivo.'}
+ $('modalStart').textContent='← MENÚ PRINCIPAL';$('modalStart').disabled=false;
+}
+let dailyBoardDay='',dailyTick=0;
+function dailyCountdown(){
+ const now=new Date(),next=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1);
+ const mins=Math.max(0,Math.floor((next-now.getTime())/60000));
+ return Math.floor(mins/60)+' h '+String(mins%60).padStart(2,'0')+' min';
+}
+function refreshDailyCard(){
+ const card=$('dailyCard');if(!card)return;
+ const info=dailyInfo(),data=readDaily(),best=data.best[info.key],streak=dailyStreakNow(data);
+ $('dailyStreak').textContent=streak?'🔥 Racha: '+streak+(streak===1?' día':' días'):'';
+ $('dailyInfo').textContent='Hoy: nivel '+info.level+' · jefe '+info.boss+(best?' · Tu mejor: '+best.score.toLocaleString('es-MX')+' pts ('+fmtDailyTime(best.seconds)+')':' · Aún no lo juegas')+' · Cambia en '+dailyCountdown();
+ $('dailyBtn').textContent=best?'↻ MEJORAR MI MARCA':'⚡ JUGAR EL RETO DE HOY';
+ clearInterval(dailyTick);dailyTick=setInterval(()=>{if(!$('overlay').classList.contains('menu-open')){clearInterval(dailyTick);return}refreshDailyCard()},60000);
+ refreshDailyBoard(info.key);
+}
+async function refreshDailyBoard(key){
+ const list=$('dailyRows');if(!list||!db||!account)return;
+ try{
+  const {data,error}=await db.rpc('get_arden_daily',{p_day:key});
+  if(error)throw error;
+  if(!data?.length){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Sé el primero en publicar una marca hoy.'}));return}
+  list.replaceChildren(...data.slice(0,5).map((p,i)=>{
+   const li=document.createElement('li'),name=document.createElement('span'),score=document.createElement('strong');
+   name.textContent=(i+1)+'. '+p.nickname+(p.is_me?' (tú)':'');score.textContent=Number(p.score).toLocaleString('es-MX')+' pts';
+   if(p.is_me)li.classList.add('is-me');li.append(name,score);return li;
+  }));
+ }catch(e){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'La clasificación del reto estará disponible pronto.'}))}
+}
+$('dailyBtn').onclick=beginDaily;
+// ===== v11 · Mando (Gamepad API): jugar y navegar los menús =====
+// Layout estándar: stick izq. / cruceta = mover · A, RT = atacar · B, RB = esquivar · X, LB = escudo · Y, Back = mapa · Start = pausa.
+var GP={dead:.5,prev:{},dir:null,navDir:null,navAt:0,last:0,used:false};
+function gpActive(){
+ try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected)return p}catch(e){}
+ return null;
+}
+function gpDirection(p){
+ if(p.buttons[12]?.pressed)return 'up';if(p.buttons[13]?.pressed)return 'down';
+ if(p.buttons[14]?.pressed)return 'left';if(p.buttons[15]?.pressed)return 'right';
+ const x=p.axes[0]||0,y=p.axes[1]||0;
+ if(Math.hypot(x,y)<GP.dead)return null;
+ return Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up');
+}
+function gpRumble(ms=80,strong=.5,weak=.3){
+ const p=gpActive();
+ try{p?.vibrationActuator?.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak})}catch(e){}
+}
+var GP_RUMBLE={hit:[70,.35,.5],hurt:[240,.9,.5],boom:[320,1,.6],guard:[90,.5,.3],bossIntro:[420,.8,.4],bossDown:[500,1,.7],shield:[80,.2,.5],dodge:[50,.15,.25]};
+function gpRumbleFor(name){const r=GP_RUMBLE[name];if(r&&typeof GP!=="undefined"&&GP&&GP.used)gpRumble(...r)}
+// Menús: elementos que se pueden enfocar y que están a la vista.
+function gpMenuItems(){
+ const dialog=document.querySelector('dialog[open]');
+ const overlay=$('overlay');
+ const root=dialog||(!overlay.classList.contains('hidden')?overlay:null);
+ if(!root)return null;
+ const visible=el=>el.getClientRects().length>0&&!el.closest('[hidden]');
+ return [...root.querySelectorAll('button:not(:disabled),summary,select,input[type=range],input[type=checkbox]')].filter(visible);
+}
+function gpNavigate(items,p,edges,now){
+ document.body.classList.add('gp-nav');
+ const dir=gpDirection(p);
+ const step=dir==='down'||dir==='right'?1:dir==='up'||dir==='left'?-1:0;
+ let active=document.activeElement;
+ let index=items.indexOf(active);
+ const adjust=active&&(active.tagName==='SELECT'||active.type==='range')&&(dir==='left'||dir==='right');
+ if(dir&&(dir!==GP.navDir||now-GP.navAt>(GP.navDir?170:0))){
+  GP.navDir=dir;GP.navAt=now;
+  if(adjust){
+   if(active.tagName==='SELECT'){active.selectedIndex=Math.max(0,Math.min(active.options.length-1,active.selectedIndex+step));active.dispatchEvent(new Event('change',{bubbles:true}))}
+   else{active.value=Math.max(0,Math.min(100,Number(active.value)+step*5));active.dispatchEvent(new Event('input',{bubbles:true}))}
+  }else if(index<0){const first=items.find(el=>el.classList.contains('primary'))||items[0];first?.focus()}
+  else{const target=items[(index+step+items.length)%items.length];target?.focus();target?.scrollIntoView?.({block:'nearest'})}
+ }else if(!dir)GP.navDir=null;
+ if(edges[0]&&active&&items.includes(active)){
+  if(active.type==='checkbox'||active.tagName==='BUTTON'||active.tagName==='SUMMARY')active.click();
+ }
+ // B o Start dentro de la pausa continúan la partida.
+ if((edges[1]||edges[9])&&started&&!won&&!gameOver&&paused&&!document.querySelector('dialog[open]'))togglePause();
+}
+function gpPoll(){
+ const p=gpActive();
+ const now=performance.now();
+ if(!p){if(GP.dir){input[GP.dir]=false;GP.dir=null}return}
+ const dt=Math.min(.1,(now-(GP.last||now))/1000);GP.last=now;
+ const edges={};
+ for(let i=0;i<p.buttons.length;i++){const down=!!p.buttons[i]?.pressed;edges[i]=down&&!GP.prev[i];GP.prev[i]=down}
+ const any=Object.values(edges).some(Boolean)||gpDirection(p);
+ if(any)GP.used=true;
+ const items=gpMenuItems();
+ const blocked=!$('authGate').classList.contains('hidden')||$('accountPanel').classList.contains('open');
+ if(blocked){return}
+ if(items&&items.length){
+  if(GP.dir){input[GP.dir]=false;GP.dir=null}
+  gpNavigate(items,p,edges,now);
+  return;
+ }
+ document.body.classList.remove('gp-nav');
+ if(!started)return;
+ // Pausa (Start) y mapa (Y / Back) funcionan siempre durante la partida.
+ if(edges[9]){togglePause();return}
+ if(paused)return;
+ if(edges[3]||edges[8]){toggleMap();return}
+ const dir=gpDirection(p);
+ if(showMap){
+  if(GP.dir){input[GP.dir]=false;GP.dir=null}
+  if(edges[1])toggleMap();
+  if(edges[5])changeMapZoom(1);
+  if(edges[4])changeMapZoom(-1);
+  const ax=p.axes[0]||0,ay=p.axes[1]||0;
+  if(Math.hypot(ax,ay)>.25){mapPanX-=ax*480*dt;mapPanY-=ay*480*dt}
+  return;
+ }
+ if(dir!==GP.dir){
+  if(GP.dir)input[GP.dir]=false;
+  if(dir)input[dir]=true;
+  GP.dir=dir;
+  if(window.coopInputChanged)coopInputChanged();
+ }
+ if(edges[0]||edges[7])attack();
+ if(edges[1]||edges[5])dodge();
+ if(edges[2]||edges[4])activateShield();
+}
+setInterval(gpPoll,16);
+window.addEventListener('gamepadconnected',e=>{
+ GP.used=true;
+ try{note('🎮 MANDO CONECTADO · '+String(e.gamepad.id).replace(/\(.*$/,'').trim().slice(0,30))}catch(_){}
+});
+window.addEventListener('gamepaddisconnected',()=>{
+ if(GP.dir){input[GP.dir]=false;GP.dir=null}
+ if(!gpActive()){
+  try{note('🎮 MANDO DESCONECTADO')}catch(_){}
+  if(started&&!paused&&!won&&!gameOver)togglePause();
+ }
+});
+window.addEventListener('pointerdown',()=>document.body.classList.remove('gp-nav'));
 function startFromMenu(){
  if(!account||!accountProgress)return;
  clearRun();hideStartMenu();level=Math.max(1,Number(accountProgress.current_level)||1);generate();
@@ -2767,7 +2982,7 @@ async function persistVictory(){
  }catch(e){console.error('Save error',e);$('modalSub').textContent='NO SE PUDO GUARDAR EL NIVEL';$('modalStart').textContent='↻ REINTENTAR GUARDADO';$('modalStart').disabled=false;$('modalText').textContent='No fue posible guardar el progreso: '+friendlyError(e)+' · Comprueba la conexión y pulsa REINTENTAR GUARDADO. No cierres esta pantalla.'}
  finally{saveBusy=false}
 }
-async function recordDeath(){
+async function recordDeath(){if(dailyMode)return;
  if(window.coop?.active)return;
  if(!db||!account)return;
  try{const {error}=await db.rpc('record_arden_death',{p_level:level});if(error)throw error}
@@ -2905,7 +3120,8 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};$('atta
 $('modalStart').onclick=()=>{
  $('overlay').classList.remove('pause-open');
  if(!account||saveBusy)return;
- if(practiceMode&&(won||gameOver))makeBossArena(true);
+ if(dailyMode){if(won){showWelcome();return}if(gameOver){beginDaily();return}}
+  if(practiceMode&&(won||gameOver))makeBossArena(true);
  else if(won){if(!$('modalSub').textContent.includes('GUARDADO')){persistVictory();return}level=Number(accountProgress.current_level)||level+1;generate()}
  else if(gameOver){
   if(bossArenaMode&&bossArenaCheckpoint)makeBossArena(true);
