@@ -852,7 +852,7 @@ body.gp-nav .pixel-btn:focus{transform:translateY(-1px);box-shadow:0 0 14px #ffe
 
 /* Accesibilidad: respeta la preferencia de menos movimiento */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+.new-mode-link{display:block;text-align:center;text-decoration:none;border-color:#c9a0ff!important;color:#e9dcff!important}.auth-newmode a{color:#ffd84a;text-decoration:underline}</style>
 </head>
 <body>
 <nav class="game-actions" aria-label="Controles del juego"><div class="top-actions"><button class="pixel-btn" id="fullscreenBtn" title="Pantalla completa">⛶ FULL</button><button class="pixel-btn" id="pauseTouch" aria-label="Pausar partida">Ⅱ</button><button class="pixel-btn" id="mapBtn">MAPA [M]</button><button class="pixel-btn" id="soundBtn">SONIDO: ON</button><button class="pixel-btn" id="howButton">COMO JUGAR</button><button class="pixel-btn" id="accountBtn" title="Cuenta de jugador">👤 CUENTA</button></div></nav>
@@ -871,7 +871,7 @@ body.gp-nav .pixel-btn:focus{transform:translateY(-1px);box-shadow:0 0 14px #ffe
  <div class="start-menu-body">
   <img class="start-banner" src="./assets/arden_banner.jpg" alt="Arden: El Laberinto Arcano">
   <div><p id="menuProgress" class="start-overline">Cargando progreso…</p></div>
-  <div class="start-buttons"><button id="resumeRun" class="pixel-btn primary" hidden>↺ REANUDAR PARTIDA</button><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><button id="coopMenu" class="pixel-btn">COOPERATIVO · 2 JUGADORES</button><div class="daily-card" id="dailyCard"><div class="daily-head"><strong>⚡ RETO DIARIO</strong><span id="dailyStreak"></span></div><p id="dailyInfo"></p><ol id="dailyRows"></ol><button id="dailyBtn" class="pixel-btn">⚡ JUGAR EL RETO DE HOY</button></div><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
+  <div class="start-buttons"><button id="resumeRun" class="pixel-btn primary" hidden>↺ REANUDAR PARTIDA</button><button id="continueGame" class="pixel-btn primary">▶ CONTINUAR</button><button id="coopMenu" class="pixel-btn">COOPERATIVO · 2 JUGADORES</button><a class="pixel-btn new-mode-link" href="./juego.html">✦ NUEVO MODO · EL LABERINTO VIVO</a><div class="daily-card" id="dailyCard"><div class="daily-head"><strong>⚡ RETO DIARIO</strong><span id="dailyStreak"></span></div><p id="dailyInfo"></p><ol id="dailyRows"></ol><button id="dailyBtn" class="pixel-btn">⚡ JUGAR EL RETO DE HOY</button></div><div class="boss-practice"><label for="practiceBoss">Práctica de jefes</label><div><select id="practiceBoss"><option value="1">Gólem</option><option value="2">Espectro</option><option value="3">Hechicero</option></select><button id="practiceStart" class="pixel-btn">PROBAR</button></div></div></div>
  </div>
  <section class="ranking-preview" aria-labelledby="rankingPreviewTitle"><h2 id="rankingPreviewTitle">🏆 SALON DE LEYENDAS</h2><p class="rank-sub">Top 5 por niveles completados</p><p id="rankingPersonalProgress" class="rank-sub" hidden></p><ol id="rankingPreviewRows" aria-live="polite"><li><span>Inicia sesión para ver la clasificación.</span></li></ol><button id="rankingMenu" class="pixel-btn">VER CLASIFICACIÓN</button></section>
  <section id="leaderboardView" aria-label="Clasificación de jugadores">
@@ -916,6 +916,7 @@ body.gp-nav .pixel-btn:focus{transform:translateY(-1px);box-shadow:0 0 14px #ffe
       <div class="auth-actions"><button class="pixel-btn primary" id="loginBtn" type="submit">▶ ENTRAR</button><button class="pixel-btn" id="registerBtn" type="button">✦ CREAR CUENTA</button></div>
     </form>
     <div id="authMessage" role="status">Conecta Supabase para habilitar el inicio de sesión.</div>
+    <p class="auth-footnote auth-newmode">¿Sin cuenta? <a href="./juego.html">Juega «El Laberinto Vivo» sin registrarte →</a></p>
     <p class="auth-footnote">Tus niveles completados se guardan en línea. Si sales a mitad de un nivel, tu partida se guarda en este dispositivo y podrás reanudarla desde el menú.</p>
   </div>
 </div>

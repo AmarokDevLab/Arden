@@ -181,3 +181,19 @@ h3 { margin: 6px 0 0; font-size: 10px; color: var(--accent); }
 .rn-filo { --c: #ff5a6a; }
 .rn-vigilia { --c: #fff1b0; }
 .rn-presteza { --c: #7ef0a0; }
+
+/* Pantallas más altas que la ventana (móvil en vertical): se desplazan desde arriba sin cortar el título. */
+.screen { justify-content: flex-start; }
+.screen::before, .screen::after { content: ''; flex: 1 0 0; margin: -7px 0; }
+@media (max-width: 560px) {
+  .cards { gap: 8px; }
+  .hero-card { width: calc(50% - 4px); padding: 8px; gap: 5px; }
+  .hero-card canvas:first-child { width: 64px; height: 77px; }
+  .hero-card .ability { font-size: 6px; }
+  .hero-card .stat { flex-wrap: wrap; gap: 4px; font-size: 7px; }
+  .hero-row canvas { width: 60px; height: 72px; }
+  .floor { top: auto; left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); transform: none; }
+  .t-pause { top: calc(150px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
+  .t-map { top: calc(150px + var(--safe-t)); right: calc(52px + var(--safe-r)); }
+  #select .row { position: sticky; bottom: 0; padding: 8px; background: #06050af0; border-radius: 8px; }
+}
