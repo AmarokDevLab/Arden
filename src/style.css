@@ -16,20 +16,28 @@ body.touch kbd.kb { display: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button { pointer-events: auto; }
 .stats { position: absolute; left: calc(10px + var(--safe-l)); top: calc(10px + var(--safe-t)); display: grid; gap: 4px; padding: 7px; background: #0009; border: 2px solid #ffffff22; border-radius: 6px; }
-.bar { position: relative; width: 168px; height: 15px; background: #1a1a22; border: 2px solid #000; border-radius: 3px; overflow: hidden; }
-.bar i { position: absolute; inset: 0; transform-origin: left; transition: transform .15s; }
-.bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 8px; text-shadow: 1px 1px 0 #000; }
-.bar.hp i { background: linear-gradient(#ff7a90, var(--hp)); }
-.bar.armor i { background: linear-gradient(#e2e8f0, #8794a8); }
-.bar.energy i { background: linear-gradient(#8cc0ff, var(--energy)); }
-.bar.hit { animation: barhit .3s; }
-@keyframes barhit { 50% { filter: brightness(2); transform: translateX(2px); } }
+#hearts { display: flex; gap: 3px; align-items: center; min-height: 18px; }
+#hearts.hit { animation: barhit .35s; }
+.heart { width: 18px; height: 16px; display: block; background: var(--hp); clip-path: polygon(0 25%, 12% 0, 38% 0, 50% 18%, 62% 0, 88% 0, 100% 25%, 100% 50%, 50% 100%, 0 50%); box-shadow: inset 3px 3px 0 #ffc0cc; }
+.heart.empty { background: #3a1a22; box-shadow: none; }
+.pip { width: 14px; height: 16px; display: block; background: #ffe9a0; clip-path: polygon(50% 0, 100% 15%, 92% 65%, 50% 100%, 8% 65%, 0 15%); margin-left: 2px; }
+#lightBar { position: relative; width: 168px; height: 14px; background: #15120c; border: 2px solid #000; border-radius: 3px; overflow: hidden; }
+#lightBar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--v, 1)); background: linear-gradient(#fff2a8, #ffb340); transition: transform .15s; }
+#lightBar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 7px; color: #2a1a00; text-shadow: 0 1px 0 #fff8; }
+#lightBar.low { animation: low 0.8s infinite; }
+#lightBar.low i { background: linear-gradient(#ff9a6a, #c0402e); }
+@keyframes low { 50% { border-color: #ff6a4a; } }
+.counts { display: flex; gap: 12px; font-size: 9px; }
+#keys { color: #ffd84a; } #keys.full { animation: glow 1s infinite alternate; }
+@keyframes glow { to { text-shadow: 0 0 8px #ffd84a; } }
+#relics { color: #7af0ff; }
+@keyframes barhit { 50% { filter: brightness(2); transform: translateX(3px); } }
 .floor { position: absolute; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); text-align: center; padding: 6px 12px; background: #0009; border-radius: 6px; }
 .floor b { display: block; font-size: 14px; color: var(--yellow); }
 .floor small { font-size: 7px; color: var(--muted); }
-.topright { position: absolute; right: calc(10px + var(--safe-r)); top: calc(10px + var(--safe-t)); display: grid; grid-template-columns: auto auto; gap: 6px; align-items: start; justify-items: end; }
-.coins { grid-column: 1 / 3; font-size: 11px; color: var(--yellow); background: #0009; padding: 5px 8px; border-radius: 4px; }
-#minimap { width: 132px; height: 132px; background: #000a; border: 2px solid #ffffff22; border-radius: 6px; image-rendering: pixelated; }
+.topright { position: absolute; right: calc(10px + var(--safe-r)); top: calc(10px + var(--safe-t)); display: flex; gap: 6px; align-items: start; }
+.tr-btns { display: grid; gap: 6px; }
+#minimap { pointer-events: auto; cursor: pointer; width: 132px; height: 132px; background: #000a; border: 2px solid #ffffff22; border-radius: 6px; image-rendering: pixelated; }
 .icon-btn { width: 36px; height: 36px; background: #000a; border: 2px solid #ffffff33; border-radius: 6px; cursor: pointer; font-size: 10px; }
 .icon-btn:hover { border-color: var(--yellow); }
 #bossBar { position: absolute; left: 50%; top: calc(60px + var(--safe-t)); transform: translateX(-50%); width: min(520px, 60vw); text-align: center; }
@@ -37,9 +45,15 @@ body.touch kbd.kb { display: none; }
 #bossBar div { margin-top: 5px; height: 12px; background: #200; border: 2px solid #000; border-radius: 3px; overflow: hidden; }
 #bossBar i { display: block; height: 100%; background: linear-gradient(#ff7a6a, #c0182e); transform-origin: left; transition: transform .2s; }
 #weaponCard { position: absolute; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #000a; border: 2px solid #ffffff22; border-radius: 8px; }
-#weaponCard .winfo { display: grid; gap: 5px; min-width: 120px; }
+#weaponCard .winfo { display: grid; gap: 5px; min-width: 130px; }
+#wIcon { width: 96px; height: 44px; image-rendering: pixelated; }
+#wIcon2 { image-rendering: pixelated; }
+.tier { color: #ffd84a; font-size: 7px; }
+.norune { font-size: 6px; color: #fff5; }
+.rune { display: inline-block; width: 9px; height: 9px; margin: 0 1px; background: var(--c, #fff); transform: rotate(45deg); box-shadow: 0 0 6px var(--c, #fff); vertical-align: middle; }
+.rune.big { width: 22px; height: 22px; background: var(--hc); box-shadow: 0 0 14px var(--hc); }
 #wName { font-size: 9px; }
-#wCost { font-size: 7px; color: var(--energy); }
+#wCost { font-size: 7px; color: #ffcf6a; }
 #wSecond { display: grid; justify-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid #ffffff22; opacity: .7; }
 #weaponCard.swap { animation: swap .25s; }
 @keyframes swap { 50% { transform: translateY(-4px) scale(1.04); } }
@@ -49,7 +63,7 @@ body.touch kbd.kb { display: none; }
 #hoverCard { position: absolute; left: 50%; bottom: calc(110px + var(--safe-b)); transform: translateX(-50%); padding: 10px 14px; background: #000c; border: 2px solid var(--rc, #fff); border-radius: 8px; text-align: center; font-size: 8px; line-height: 1.8; min-width: 220px; }
 #hoverCard b { font-size: 10px; color: var(--rc, #fff); }
 #hoverCard .act { color: var(--yellow); }
-#toast { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: 11px; color: #fff; text-shadow: 2px 2px 0 #000; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+#toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font-size: 11px; color: #fff; text-shadow: 2px 2px 0 #000; opacity: 0; transition: opacity .3s; white-space: nowrap; }
 #toast.on { opacity: 1; }
 #banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; opacity: 0; transition: opacity .4s; }
 #banner b { display: block; font-size: 30px; color: var(--yellow); text-shadow: 3px 3px 0 #000; }
@@ -71,15 +85,19 @@ body.touch kbd.kb { display: none; }
 .t-swap { right: calc(40px + var(--safe-r)); bottom: calc(140px + var(--safe-b)); width: 48px; height: 48px; font-size: 16px; }
 .t-dodge { right: calc(118px + var(--safe-r)); bottom: calc(104px + var(--safe-b)); width: 50px; height: 50px; }
 .t-pause { right: calc(156px + var(--safe-r)); top: calc(10px + var(--safe-t)); width: 36px; height: 36px; font-size: 10px; border-radius: 6px; }
+.t-map { right: calc(196px + var(--safe-r)); top: calc(10px + var(--safe-t)); width: 36px; height: 36px; font-size: 12px; border-radius: 6px; }
 body.touch #weaponCard { right: auto; left: calc(10px + var(--safe-l)); bottom: auto; top: calc(80px + var(--safe-t)); transform: scale(.8); transform-origin: top left; }
-body.touch #skillBox, body.touch #pauseBtn { display: none; }
+body.touch #skillBox, body.touch .tr-btns { display: none; }
 body.touch #hoverCard { bottom: auto; top: 22%; }
 
 /* ---------- Pantallas ---------- */
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: radial-gradient(circle at 50% 30%, #0f3a36ee, #041214f5); overflow-y: auto; touch-action: pan-y; }
 .screen.active { display: flex; animation: fade .25s; }
 @keyframes fade { from { opacity: 0; transform: scale(.98); } }
-#menu { background: radial-gradient(circle at 50% 30%, #0f3a36cc, #041214f0); }
+#menu { background: radial-gradient(circle at 50% 40%, #1a1830ee, #050409f8); }
+.hero-row { display: flex; gap: 10px; justify-content: center; }
+.hero-row canvas { width: 80px; height: 96px; image-rendering: pixelated; filter: drop-shadow(0 6px 10px #000); }
+.hero-row canvas.locked { filter: brightness(0) drop-shadow(0 0 2px #ffffff55); }
 .logo { width: min(340px, 60vw); border-radius: 10px; border: 3px solid #ffffff22; box-shadow: 0 10px 40px #000a; image-rendering: auto; }
 h1 { margin: 0; font-size: clamp(22px, 5vw, 40px); color: var(--yellow); text-align: center; text-shadow: 4px 4px 0 #000; }
 h1 small { display: block; margin-top: 10px; font-size: .32em; color: var(--accent); letter-spacing: 3px; }
@@ -129,3 +147,37 @@ h3 { margin: 6px 0 0; font-size: 10px; color: var(--accent); }
   .card { width: 170px; padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Laberinto vivo ---------- */
+.hero-card { width: 220px; border-color: color-mix(in srgb, var(--hc) 60%, #2f6d5c); background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 22%, #0d1a22), #0b1418); }
+.hero-card canvas:first-child { width: 96px; height: 115px; }
+.hero-card canvas.wpn { width: 96px; height: 40px; }
+.hero-card .wname { color: #ffcf6a; }
+.hero-card .ability { font-size: 7px; line-height: 1.7; text-align: left; width: 100%; color: #d7e4e0; }
+.hero-card .pas { color: #c9a0ff; }
+.c-li { color: #ffcf6a; } .c-sp { color: #9fe8ff; } .c-key { color: #ffd84a; }
+.rune-card { border-color: color-mix(in srgb, var(--hc, #c9a0ff) 70%, #222); }
+.rune-card .glyph { font-size: 24px; color: #ffe9a0; height: 34px; display: grid; place-items: center; }
+.choice-weapon { display: flex; align-items: center; gap: 12px; font-size: 10px; padding: 8px 14px; background: #0008; border-radius: 8px; }
+.choice-weapon canvas { image-rendering: pixelated; }
+#bigMap { border: 2px solid #ffffff22; border-radius: 8px; image-rendering: pixelated; max-width: 100%; }
+.screen { background: radial-gradient(circle at 50% 30%, #1d1a33ee, #06050af5); }
+.btn { background: #1d1a33; border-color: #4a4470; box-shadow: 0 4px 0 #08060f; }
+.card { background: #14122a; border-color: #4a4470; box-shadow: 0 4px 0 #08060f; }
+.card.selected { background: #262046; }
+.help-grid div { background: #14122a; border-color: #4a4470; }
+@media (max-height: 520px) {
+  .hero-row { display: none; }
+  .hero-card canvas:first-child { width: 64px; height: 77px; }
+  .hero-card { width: 190px; }
+  #lightBar { width: 130px; }
+}
+
+/* Colores de las runas (sin estilos en línea por la CSP) */
+.rn-fuego { --c: #ff7a2f; }
+.rn-escarcha { --c: #9fe8ff; }
+.rn-eco { --c: #c9a0ff; }
+.rn-tormenta { --c: #ffe066; }
+.rn-filo { --c: #ff5a6a; }
+.rn-vigilia { --c: #fff1b0; }
+.rn-presteza { --c: #7ef0a0; }

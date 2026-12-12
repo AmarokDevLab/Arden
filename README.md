@@ -1,13 +1,15 @@
-# Arden: Mazmorras Arcanas — v9 · Modo roguelite
+# Arden: El Laberinto Vivo — v10
 
-`index.html` abre ahora **`juego.html`**, el nuevo modo de acción por salas. El laberinto anterior sigue completo como **modo clásico** (`arden_el_caballero_pwa.html`), con su cooperativo, ranking y reto diario; las invitaciones `?sala=` siguen abriendo el clásico.
+`index.html` abre **`juego.html`**. El laberinto anterior sigue completo como **modo clásico** (`arden_el_caballero_pwa.html`), con su cooperativo, ranking y reto diario; las invitaciones `?sala=` siguen abriendo el clásico.
 
-- **Sin cuenta:** se juega al instante; el progreso del modo nuevo se guarda en el dispositivo.
-- **Combate:** movimiento libre, apuntado automático (o ratón / stick derecho), esquiva, 4 héroes con habilidad propia (Arden, Lyra, Orin, Vex) y 2 mascotas.
-- **Recursos:** vida, escudo que se recarga y energía que gastan las armas; las armas cuerpo a cuerpo son gratis y destruyen balas.
-- **Mazmorra:** 3 mundos × 5 pisos. Salas que se cierran con oleadas, tesoro, tienda, reto y portal; jefe en cada X-5 (Gólem, Espectro, Hechicero) con fase de furia.
-- **Botín:** 24 armas en 5 rarezas, 2 ranuras, una mejora a elegir tras cada piso (15 mejoras) y gemas permanentes para héroes, mascotas y talentos (Forja).
-- **Código:** módulos ES en `src/` sin herramientas de compilación (`game`, `dungeon`, `render`, `ui`, `input`, `audio`, `data`). Física a 60 Hz fija.
+- **Laberinto vivo:** cada piso es un laberinto procedural con niebla y mapa (M). Reúne las llaves (3 + mundo) y abre la Gran Puerta. **Cada llave mueve los muros**, sin romper nunca la conexión.
+- **Cámaras dentro del laberinto:** monstruos, sala de flechas, acertijo de runas en orden y acertijo de bloques sobre placas; dan llaves y cofres. Trampas de pinchos en los pasillos.
+- **Luz y corazones:** el farol alumbra alrededor y lo gastan las armas mágicas; se recarga en braseros. Corazones y escudos en lugar de barras; las flores curan.
+- **Héroes con diseño propio (pixel art animado):** Arden (caballero, Torbellino), Salomé (exploradora con arco, Eco), Ethan (mago, Paso etéreo a través de muros) y Hayley (pícara con dagas, Señuelo).
+- **Monstruos del clásico:** guardián con escudo frontal, espectro etéreo, demonio que embiste, cazador; élites. Guardián de mundo en cada X-5.
+- **Armas y runas:** 14 armas dibujadas a mano en 3 niveles; tras cada laberinto grabas una runa (fuego, escarcha, eco, tormenta, filo, vigilia, presteza; máx. 3). Bendiciones tras cada guardián.
+- **Santuario:** las reliquias desbloquean héroes y mejoras permanentes.
+- **Código:** módulos ES en `src/` sin compilación (`game`, `dungeon`, `render`, `art`, `ui`, `input`, `audio`, `data`). Física a 60 Hz fija.
 
 Pruebas: `node tests/dungeon-simulation.mjs` (además de las del cooperativo clásico). Para probar en local hace falta un servidor (`python -m http.server 8123`): los módulos no cargan con `file://`.
 

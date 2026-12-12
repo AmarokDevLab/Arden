@@ -1,6 +1,6 @@
 {
-  "name": "Arden: Mazmorras Arcanas",
-  "short_name": "Arden Arcano",
+  "name": "Arden: El Laberinto Vivo",
+  "short_name": "Arden",
   "description": "Arden cruza mazmorras de salas cerradas, armas mágicas y jefes en un roguelite de acción.",
   "start_url": "./juego.html",
   "scope": "./",

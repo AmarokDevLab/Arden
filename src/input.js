@@ -25,7 +25,7 @@ export function endFrame() { input.pressed.clear(); }
 
 const KEYMAP = {
   Space: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge',
-  KeyQ: 'swap', KeyE: 'interact', KeyF: 'skill', KeyR: 'skill',
+  KeyQ: 'swap', KeyE: 'interact', KeyF: 'skill', KeyR: 'skill', KeyM: 'map', Tab: 'map',
   Escape: 'pause', KeyP: 'pause',
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'accept'
@@ -91,6 +91,7 @@ export function initInput(canvas, touchRoot) {
   bind('.t-swap', () => input.pressed.add('swap'));
   bind('.t-dodge', () => input.pressed.add('dodge'));
   bind('.t-pause', () => input.pressed.add('pause'));
+  bind('.t-map', () => input.pressed.add('map'));
 }
 
 export function activePad() {
@@ -128,7 +129,7 @@ export function pollInput() {
     padFire = b(0) || b(7);
     const edge = (i, act) => { const now = b(i); if (now && !padPrev[i]) input.pressed.add(act); padPrev[i] = now; };
     edge(0, 'accept'); edge(1, 'dodge'); edge(1, 'back'); edge(2, 'interact'); edge(3, 'swap');
-    edge(4, 'skill'); edge(5, 'skill'); edge(9, 'pause'); edge(8, 'pause');
+    edge(4, 'skill'); edge(5, 'skill'); edge(9, 'pause'); edge(8, 'map');
     edge(12, 'up'); edge(13, 'down'); edge(14, 'left'); edge(15, 'right');
     // El stick también navega menús con un pulso por inclinación.
     const sx = lx > 0.6 ? 1 : lx < -0.6 ? -1 : 0, sy = ly > 0.6 ? 1 : ly < -0.6 ? -1 : 0;

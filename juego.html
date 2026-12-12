@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#092824">
-<title>Arden: Mazmorras Arcanas</title>
+<title>Arden: El Laberinto Vivo</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/arden-192.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -14,25 +14,24 @@
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-<canvas id="game" aria-label="Arden: Mazmorras Arcanas"></canvas>
+<canvas id="game" aria-label="Arden: El Laberinto Vivo"></canvas>
 
 <div id="hud" hidden>
   <div class="stats">
-    <div class="bar hp" title="Vida"><i></i><span></span></div>
-    <div class="bar armor" title="Escudo (se recarga si no recibes daño)"><i></i><span></span></div>
-    <div class="bar energy" title="Energía (la gastan las armas)"><i></i><span></span></div>
+    <div id="hearts" title="Corazones y escudos"></div>
+    <div id="lightBar" title="Luz del farol: la gastan las armas mágicas; se recarga en braseros"><i></i><span>☀ <b id="lightVal"></b></span></div>
+    <div class="counts"><span id="keys" title="Llaves para la Gran Puerta"></span><span id="relics" title="Reliquias"></span></div>
   </div>
   <div class="floor"><b id="floorLbl">1-1</b><small id="biomeLbl"></small></div>
   <div class="topright">
-    <span class="coins" id="coins">● 0</span>
-    <canvas id="minimap" width="132" height="132" aria-label="Mapa del piso"></canvas>
-    <button id="pauseBtn" class="icon-btn" aria-label="Pausa">II</button>
+    <canvas id="minimap" width="132" height="132" aria-label="Mapa del laberinto (M)"></canvas>
+    <div class="tr-btns"><button id="pauseBtn" class="icon-btn" aria-label="Pausa">II</button><button id="mapBtn" class="icon-btn" aria-label="Mapa">▦</button></div>
   </div>
   <div id="bossBar" hidden><b></b><div><i></i></div></div>
   <div id="weaponCard">
-    <canvas id="wIcon" width="72" height="40"></canvas>
-    <div class="winfo"><b id="wName"></b><small id="wCost"></small></div>
-    <div id="wSecond" title="Cambiar arma (Q / Y)"><canvas id="wIcon2" width="48" height="28"></canvas><kbd class="kb">Q</kbd></div>
+    <canvas id="wIcon" width="96" height="44"></canvas>
+    <div class="winfo"><b id="wName"></b><span id="wRunes"></span><small id="wCost"></small></div>
+    <div id="wSecond" title="Cambiar arma (Q / Y)"><canvas id="wIcon2" width="64" height="32"></canvas><kbd class="kb">Q</kbd></div>
   </div>
   <div id="skillBox" title="Habilidad (F / clic derecho / LB)">
     <div class="ring"></div><span id="skillName"></span><kbd class="kb">F</kbd>
@@ -50,15 +49,16 @@
   <button class="t-btn t-swap" aria-label="Cambiar arma">⇄</button>
   <button class="t-btn t-dodge" aria-label="Esquivar">»</button>
   <button class="t-btn t-pause" aria-label="Pausa">II</button>
+  <button class="t-btn t-map" aria-label="Mapa">▦</button>
 </div>
 
 <section class="screen" id="menu">
-  <img class="logo" src="./assets/arden_banner.jpg" alt="Arden">
-  <h1>ARDEN<small>MAZMORRAS ARCANAS</small></h1>
+  <h1>ARDEN<small>EL LABERINTO VIVO</small></h1>
+  <div class="hero-row" id="menuHeroes"></div>
   <div class="menu-col">
-    <button class="btn primary big" data-act="play">▶ JUGAR</button>
+    <button class="btn primary big" data-act="play">▶ ENTRAR AL LABERINTO</button>
     <button class="btn" data-act="continue" id="continueBtn" hidden>↺ CONTINUAR</button>
-    <button class="btn" data-act="forge">💎 FORJA</button>
+    <button class="btn" data-act="sanctuary">◆ SANTUARIO</button>
     <button class="btn" data-act="help">? CÓMO JUGAR</button>
     <a class="btn ghost" href="./arden_el_caballero_pwa.html">MODO CLÁSICO · LABERINTO, COOPERATIVO Y RANKING</a>
   </div>
@@ -69,15 +69,13 @@
 <section class="screen" id="select">
   <h2>ELIGE TU HÉROE</h2>
   <div class="cards" id="heroCards"></div>
-  <h3>MASCOTA</h3>
-  <div class="cards small" id="petCards"></div>
   <p class="hint" id="selectHint"></p>
-  <div class="row"><button class="btn" data-act="back">← VOLVER</button><button class="btn primary" data-act="start" id="startBtn">▶ ENTRAR A LA MAZMORRA</button></div>
+  <div class="row"><button class="btn" data-act="back">← VOLVER</button><button class="btn primary" data-act="start" id="startBtn">▶ ENTRAR</button></div>
 </section>
 
-<section class="screen" id="forge">
-  <h2>FORJA <span class="gems" id="forgeGems"></span></h2>
-  <p class="hint">Las gemas se ganan en cada partida (enemigos, pisos, jefes y retos) y nunca se pierden.</p>
+<section class="screen" id="sanctuary">
+  <h2>SANTUARIO <span class="gems" id="sanctRelics"></span></h2>
+  <p class="hint">Ofrece las reliquias que sacas del laberinto. Las bendiciones del santuario son permanentes.</p>
   <div class="cards" id="talentCards"></div>
   <div class="row"><button class="btn" data-act="back">← VOLVER</button></div>
 </section>
@@ -85,12 +83,12 @@
 <section class="screen" id="help">
   <h2>CÓMO JUGAR</h2>
   <div class="help-grid">
-    <div><h3>Objetivo</h3><p>Cruza 3 mundos de 5 pisos. Al entrar en una sala de combate las puertas se cierran hasta vencer todas las oleadas. Busca el portal para bajar de piso; en el piso 5 de cada mundo espera un jefe.</p></div>
-    <div><h3>Recursos</h3><p><b class="c-hp">Vida</b>: no se regenera. <b class="c-ar">Escudo</b>: absorbe golpes y se recarga si no recibes daño. <b class="c-en">Energía</b>: la gastan las armas mágicas; las armas cuerpo a cuerpo son gratis y destruyen balas.</p></div>
-    <div><h3>Teclado y ratón</h3><p>WASD mover · clic o J atacar (apunta con el ratón) · Espacio esquivar · F o clic derecho habilidad · Q cambiar arma · E recoger · Esc pausa. Sin ratón, el apuntado es automático.</p></div>
-    <div><h3>Mando</h3><p>Stick izq. mover · stick der. apuntar (si no, automático) · A / RT atacar · B esquivar · LB / RB habilidad · Y cambiar arma · X recoger · Start pausa.</p></div>
-    <div><h3>Táctil</h3><p>Arrastra en la mitad izquierda para moverte. ⚔ ataca con apuntado automático y recoge cuando estás junto a un objeto.</p></div>
-    <div><h3>Botín</h3><p>Llevas 2 armas. Los cofres y la tienda dan armas de 5 rarezas: <span class="r0">común</span>, <span class="r1">poco común</span>, <span class="r2">rara</span>, <span class="r3">épica</span> y <span class="r4">legendaria</span>. Tras cada piso eliges una mejora.</p></div>
+    <div><h3>Objetivo</h3><p>Cada laberinto esconde varias <b class="c-key">llaves</b>. Reúnelas todas y abre la <b>Gran Puerta</b>. Cada 5 laberintos, un guardián espera tras ella. Cuidado: cada vez que coges una llave, <b>los muros se mueven</b>.</p></div>
+    <div><h3>Luz y vida</h3><p>Tienes <b class="c-hp">corazones</b>; las flores te curan. Tu <b class="c-li">farol</b> alumbra el camino y lo gastan las armas mágicas: si se apaga, verás muy poco. Recárgalo en los braseros.</p></div>
+    <div><h3>Cámaras</h3><p>Pisa el sello de una cámara para activarla: las puertas se cierran. Cámaras de monstruos, de flechas y acertijos (runas en orden, bloques sobre placas) dan llaves y cofres.</p></div>
+    <div><h3>Monstruos</h3><p>El <b>guardián</b> bloquea de frente: rodéalo o golpéalo tras su ataque. El <b>espectro</b> es etéreo salvo cuando lanza hechizos. El <b>demonio</b> embiste en línea recta. Cuidado con los pinchos del suelo.</p></div>
+    <div><h3>Teclado y ratón</h3><p>WASD mover · clic o J atacar · Espacio esquivar · F o clic derecho habilidad · Q cambiar arma · E usar · M mapa · Esc pausa.</p></div>
+    <div><h3>Mando y táctil</h3><p>Stick izq. mover · stick der. apuntar · A/RT atacar · B esquivar · LB/RB habilidad · Y cambiar · X usar · Select mapa. En táctil, arrastra a la izquierda para moverte.</p></div>
   </div>
   <div class="row"><button class="btn primary" data-act="back">ENTENDIDO</button></div>
 </section>
@@ -107,10 +105,18 @@
   </div>
 </section>
 
-<section class="screen" id="upgrade">
-  <h2>ELIGE UNA MEJORA</h2>
-  <p class="hint">Se acumula durante toda la partida.</p>
-  <div class="cards" id="upgradeCards"></div>
+<section class="screen" id="mapView">
+  <h2>MAPA</h2>
+  <p class="hint" id="mapInfo"></p>
+  <canvas id="bigMap"></canvas>
+  <div class="row"><button class="btn primary" data-act="resume">▶ VOLVER (M)</button></div>
+</section>
+
+<section class="screen" id="choice">
+  <h2 id="choiceTitle"></h2>
+  <div class="choice-weapon" id="choiceWeapon"><canvas id="choiceWIcon" width="120" height="56"></canvas><b id="choiceWName"></b></div>
+  <p class="hint" id="choiceHint"></p>
+  <div class="cards" id="choiceCards"></div>
 </section>
 
 <section class="screen" id="over">
