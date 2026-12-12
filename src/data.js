@@ -2,19 +2,19 @@
 
 // Cada héroe tiene una silueta, una habilidad del laberinto y un rasgo pasivo propio.
 export const HEROES = [
-  { id: 'arden', name: 'Arden', role: 'Caballero', hearts: 4, light: 100, speed: 112, weapon: 'espada', cost: 0,
+  { id: 'arden', name: 'Arden', role: 'Carnero caballero', hearts: 4, light: 100, speed: 112, weapon: 'espada', cost: 0,
     skill: { id: 'torbellino', name: 'Torbellino', desc: 'Gira la espada: daña todo alrededor y destruye las balas cercanas.', cd: 7 },
     passive: { id: 'egida', name: 'Égida', desc: 'Empieza cada piso con un escudo.' },
-    colors: ['#c9d3df', '#2f5fa8', '#d94a5a'] },
-  { id: 'salome', name: 'Salomé', role: 'Exploradora', hearts: 3, light: 110, speed: 124, weapon: 'arco', cost: 40,
+    colors: ['#f4e2bb', '#c62f3d', '#e8b84a'] },
+  { id: 'salome', name: 'Salomé', role: 'Nutria exploradora', hearts: 3, light: 110, speed: 124, weapon: 'arco', cost: 40,
     skill: { id: 'eco', name: 'Eco', desc: 'Revela el laberinto alrededor y marca las llaves y reliquias cercanas.', cd: 14 },
     passive: { id: 'vista', name: 'Vista lejana', desc: 'Ve y descubre el mapa desde más lejos.' },
-    colors: ['#3f7a4a', '#c0603a', '#e7c27a'] },
-  { id: 'ethan', name: 'Ethan', role: 'Mago', hearts: 3, light: 140, speed: 108, weapon: 'baston', cost: 80,
+    colors: ['#efe6d2', '#3f78b8', '#e0b04a'] },
+  { id: 'ethan', name: 'Ethan', role: 'Búho hechicero', hearts: 3, light: 140, speed: 108, weapon: 'baston', cost: 80,
     skill: { id: 'etereo', name: 'Paso etéreo', desc: 'Atraviesa el muro que tienes delante (o avanza 3 casillas).', cd: 6 },
     passive: { id: 'llama', name: 'Llama interior', desc: 'Su farol se recarga solo poco a poco.' },
-    colors: ['#3a2f8a', '#e0c060', '#7fd8ff'] },
-  { id: 'hayley', name: 'Hayley', role: 'Pícara', hearts: 3, light: 100, speed: 134, weapon: 'dagas', cost: 120,
+    colors: ['#2e2438', '#a060ff', '#ffc23a'] },
+  { id: 'hayley', name: 'Hayley', role: 'Ornitorrinco pícara', hearts: 3, light: 100, speed: 134, weapon: 'dagas', cost: 120,
     skill: { id: 'senuelo', name: 'Señuelo', desc: 'Deja una copia que atrae a los monstruos y explota; te vuelves invisible un momento.', cd: 10 },
     passive: { id: 'sombra', name: 'Sombra', desc: 'Esquiva más a menudo y los monstruos la detectan más tarde.' },
     colors: ['#2a2d3a', '#d6334a', '#e8e6f0'] }
